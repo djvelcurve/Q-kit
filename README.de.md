@@ -1,0 +1,183 @@
+# QKit – gemeinsame Qortal-Schicht für Q-Apps
+
+[English](README.md) · **Deutsch**
+
+Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-Erkennung, Konto und Namen,
+QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
+Design bleiben Sache der einzelnen App.
+
+Stand: 0.4.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+
+## Einbinden
+
+Q-Apps sind meist eine einzelne `index.html`. Das Kit wird deshalb beim Bauen in die Datei eingebettet:
+
+```html
+<head>
+  ...
+  <!-- qkit:start -->
+  <!-- qkit:end -->
+</head>
+```
+
+```sh
+node kit/build.mjs inject apps/meine-app/index.html                     # alle Module (~60 KiB)
+node kit/build.mjs inject apps/meine-app/index.html --modules qdn,pay,ui  # nur Benötigtes, Abhängigkeiten kommen mit
+```
+
+Der Befehl ersetzt nur den Bereich zwischen den Markern und kann beliebig oft wiederholt werden (so wird eine App
+auf eine neue Kit-Version gehoben). Wer ohne Node arbeitet, kopiert `kit/qkit.js` in einen `<script>`-Block.
+Bei Vite-Apps (Cooperate, Q-Dungeon) `qkit.js` als Datei einbinden – es exportiert `QKit` auch per `module.exports`.
+
+## Start
+
+```js
+const mode = await QKit.init({
+  app: 'hammerblock',
+  prefix: 'hb_',            // Präfix aller QDN-Identifier dieser App
+  storagePrefix: 'hb:',     // Präfix für localStorage
+  langs: ['en', 'de', 'es'], defaultLang: 'en',
+  i18n: { en: { hello: 'Hello {name}' }, de: { hello: 'Hallo {name}' } }
+});
+// mode: 'hub' | 'web' | 'demo' | 'offline'
+```
+
+| Modus | Bedeutung | Lesen | Schreiben |
+|---|---|---|---|
+| `hub` | läuft in einem Qortal-UI (Hub, Go, Erweiterung) | ja | ja |
+| `web` | kein UI, aber Node erreichbar (Gateway-Link, Besucher ohne Konto) | ja | nein |
+| `demo` | weder noch (lokale Datei, normaler Browser) oder `?demo=1` | In-Memory | In-Memory |
+| `offline` | wie `demo`, aber Demo-Modul fehlt oder `demo: false` | nein | nein |
+
+## Module
+
+| Modul | Inhalt |
+|---|---|
+| `core` | `QKit.init`, `configure`, `on`/`emit`, Fehler mit festem `.code` |
+| `bridge` | `detect`, `api(path)` (Core-API, relativ), `request(payload, timeout)` (qortalRequest mit Timeout), `ctx()`, `capabilities()`/`supports()`/`need()`, `env()`, Host-Events |
+| `util` | `html` (Tagged Template), `esc`, Base64 (UTF-8-fest), `store`, `randomId`, `sameName`, Beträge (`toUnits`/`fromUnits`/`formatAmount`), `pool` |
+| `identity` | `connect`, `resume`, `me`, `setActiveName`, `isMine`, `requireName`, `avatarUrl`, `nameInfo`, `registerName` |
+| `qdn` | `ident`, `search`, `fetch`, `read` (mit Validierung), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
+| `pay` | `COINS`, `usable`, `balance`, `address`, `send` (mit `memo` für ARRR) |
+| `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail an einen Namen – Q-Chat aus Q-Apps geht unbestätigt raus und erreicht Reticulum-Q-Chat nicht), `link`, `openTab`, `openUser` |
+| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` |
+| `music` | Playlisten, die Qadence, Q-Music und Ear-Bump lesen: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; Abspielen großer Dateien: `ready` (wartet, solange der Knoten vorankommt), `play` (mit Rückfall bei falschem Content-Type), `mimeFix`, `blobUrl`; `resumer` (merkt sich lokal die Stelle in langen Songs, z. B. DJ-Mixen); `qadenceLibrary` (private Qadence-Playlisten und Likes des Nutzers) |
+| `i18n` | `load`, `t`, `setLang`, `follow` (wieder der UI-Sprache folgen), `following`, `apply` (`data-i18n`, `data-i18n-attr`); `browserLang: false` in der Konfiguration ignoriert die Browsersprache |
+| `theme` | `init`, `set`, `toggle` → `<html data-theme>` |
+| `ui` | `toast`, `busy`, `errorText` |
+| `next` | neue Hub-Fähigkeiten: `notify.*`, `saveFile` (Streaming mit Rückfall), `rns.*`, `sessionPermissions`, `call` |
+| `demo` | In-Memory-Node und -UI; `QKit.bridge.demo.seed([...])`, `.handle('ACTION', fn)` |
+| `actions` | `QKit.ACTIONS.list` (123) und `.recent` (27 seit September) |
+| `qr` | QR-Encoder ohne Abhängigkeiten: `encode`, `svg`, `toCanvas`, `capacity` (Byte-Modus, UTF-8, Version 1–40, Stufe L/M/Q/H) |
+| `payreq` | Zahlungs-QR für alle Wallet-Coins: `build`, `parse`, `validateAddress` (mit Prüfsumme), `detect`, `forItem` (Preisliste), `fill` (Memo-Vorlage), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
+
+## Typische Muster
+
+```js
+// Konto
+const me = await QKit.identity.connect();          // { address, names, name, primary }
+
+// Liste laden – fremde Inhalte immer validieren, QDN ist für jeden offen
+const lots = await QKit.qdn.loadAll({ identifier: 'hb_lot_' }, (d, res) =>
+  QKit.util.isStr(d.title, 120) ? { title: d.title, seller: res.name } : null);
+
+// Publizieren (JSON) und Bild + JSON mit einer Bestätigung
+await QKit.qdn.publish({ identifier: QKit.qdn.ident('lot', id), data: lot });
+await QKit.qdn.publishMany([{ service: 'IMAGE', identifier: QKit.qdn.ident('img', id), file }, { identifier: QKit.qdn.ident('lot', id), data: lot }]);
+
+// Cloud-Spielstand / Backup unter dem eigenen Namen
+await QKit.qdn.saveMine('save', state);
+const state = await QKit.qdn.loadMine('save');
+
+// Zahlen
+if ((await QKit.pay.usable('ARRR')).ok) await QKit.pay.send({ coin: 'ARRR', recipient, amount: '1.5' });
+
+// Zahlungs-QR: Wallet des Kunden öffnet sich mit Adresse, Betrag und (nur ARRR) Memo
+const req = QKit.payreq.build({ coin: 'ARRR', address: 'zs1…', amount: '12.5', memo: 'Beleg R-2026-0042' });
+el.innerHTML = QKit.payreq.qr(req);                 // SVG; req.warnings z. B. ['QR_DENSE'], req.prefill { amount, memo }
+
+// Fehler einheitlich behandeln
+try { ... } catch (e) { QKit.ui.toast(QKit.ui.errorText(e), { type: 'err' }); }  // übersetzt über i18n-Schlüssel err.<CODE>
+
+// Neue Fähigkeit nur nutzen, wenn das UI sie hat
+await QKit.bridge.capabilities();
+if (QKit.bridge.supports('NOTIFICATION_ADD')) { ... }
+```
+
+Fehlercodes: `NO_BRIDGE`, `NO_API`, `TIMEOUT`, `DECLINED`, `UNSUPPORTED`, `PUBLIC_NODE`, `NO_ACCOUNT`, `NO_NAME`,
+`INVALID`, `HTTP`, `UNAVAILABLE`, `ABORTED`, `ERROR`.
+
+## Zahlungs-QR und QR-Kasse
+
+`payreq` erzeugt Zahlungslinks in den Formaten, die die Wallets selbst lesen (geprüft im Quellcode am 29.11.2026):
+
+| Coin | Link | Vorausgefüllt |
+|---|---|---|
+| BTC, LTC, DOGE, DGB, RVN | `bitcoin:` `litecoin:` `dogecoin:` `digibyte:` `raven:` (BIP 21) | Adresse, Betrag; Memo nur als Notiz beim Zahlenden (`message`) |
+| ARRR | `pirate:<zs1…>?amount=…&memo=…` (Stashi, PirateWallet-Lite; Memo als prozentkodierter Text, max. 512 Byte) | Adresse, Betrag, Memo auf der Blockchain |
+| QORT | kein Linkformat vorhanden → nur die Adresse | Adresse |
+
+- **Zuordnen ohne Memo:** `tagAmount('12.5', 42)` → `12.50000042`; `readTag(empfangen, preis)` liefert die Kennung zurück.
+- **Adressprüfung** mit Base58Check-/Bech32-Prüfsumme und Netz: Tippfehler landen nicht auf dem Ausdruck. `pirate1…`-Adressen
+  (Ironwood) sind gültig, bekommen aber die Warnung `ARRR_IRONWOOD` – Qortal Core nimmt für ARRR derzeit nur `zs1…`.
+- **Warnungen** in `req.warnings`: `NO_PREFILL`, `MEMO_NOT_ON_CHAIN`, `ARRR_IRONWOOD`, `QR_DENSE` (über Version 15, gedruckt schlecht
+  lesbar), `QR_TOO_LONG`, bei `forItem` zusätzlich `MEMO_PLACEHOLDER`.
+- **NFC:** `nfc.write(req)` schreibt den Link per Web NFC auf einen Tag (nur Chrome/Android, Seite direkt geöffnet – nicht im
+  Hub-iframe). `nfc.size(uri)` sagt, welcher Tag reicht (NTAG213: 144 Byte, NTAG215: 504). Antippen öffnet unter Android die
+  Wallet, wenn sie das Linkformat kennt; iPhones öffnen Wallet-Links von Tags nicht.
+
+`qr-kasse/index.html` ist ein fertiger Generator auf dieser Grundlage: Empfangsadressen, Preisliste mit Memo-Vorlage
+(`Art. {sku} · Beleg {ref}`), QR als SVG/PNG/Druck, NFC, Sicherung als JSON oder auf dem eigenen Namen (QDN). Läuft im Hub, über
+einen Gateway-Link und als lokale Datei (`npm run qr-page` bettet das Kit neu ein).
+
+## Musik: ein Playlist-Format für alle Musik-Apps
+
+Geprüft im Quellcode der Apps (Dez. 2026). Alle drei nutzen Service `PLAYLIST` und einen JSON-Körper mit `songs`:
+
+| App | Identifier | Song-Eintrag | Cover |
+|---|---|---|---|
+| Ear-Bump | `earbump_playlist_*` | `name`, `service`, `identifier`, `title`, `artist` | `image` als Data-URI im JSON |
+| Q-Music 2.x | `enjoymusic_playlist_*` (älter `qmusic_playlist_*`) | `identifier`, `publisher`, `title`, `artist` | `THUMBNAIL` unter demselben Identifier |
+| Qadence | `qadence_playlist_*` | beide Schreibweisen: `name` + `publisher`, `artist` + `author`, `service: 'AUDIO'` | optional `image` |
+
+`buildPlaylist` schreibt jeden Song in beiden Schreibweisen, damit jeder Leser sein Feld findet; app-eigene Felder
+(z. B. Qadence `members`) kommen über `extra` dazu. `parsePlaylist` liest alle Formate und alte Qadence-Playlisten
+(`JSON` · `qadence-pl-*` mit `tracks`). Q-Music liest bisher nur `enjoymusic_playlist_` und `earbump_playlist_` – damit
+Qadence-Playlisten dort erscheinen, muss Q-Music `qadence_playlist_` in seine Präfixliste aufnehmen.
+
+```js
+const rows = await QKit.music.searchPlaylists();                 // alle Formate, neueste zuerst
+const pl = await QKit.music.loadPlaylist(rows[0]);              // { owner, identifier, app, title, cover, tracks: [{ name, identifier, title, artist }] }
+await QKit.music.play(audioEl, pl.tracks[0], { onProgress: (p) => show(p + ' %') });
+const pos = QKit.music.resumer({ key: 'meine-app:music-pos' }); pos.attach(audioEl, () => currentTrack);  // lange Songs: Stelle merken
+pos.apply(audioEl, track);                                       // nach dem Start: dort weiter
+const mine = await QKit.music.qadenceLibrary();                 // private Qadence-Playlisten (Hub, Entschlüsseln)
+await QKit.music.publishPlaylist({ id: 'k3', title: 'Leg Day', tracks: pl.tracks, extra: { app: 'meine-app' } });
+```
+
+## Regeln, die das Kit durchsetzt
+
+- `qortalRequest` wird als Bezeichner gesucht, nicht nur auf `window` (im Hub ist `window.qortalRequest` leer).
+- Kein Host ist fest verdrahtet; gelesen wird nur über relative Pfade, mit Rückfall auf die Bridge.
+- Jede Bridge-Anfrage hat ein Timeout, weil unbekannte Actions vom Hub nie beantwortet werden.
+- Ob eine Action existiert, entscheidet `SHOW_ACTIONS` zur Laufzeit, nicht die mitgelieferte Liste.
+- Beträge werden in ganzen Einheiten (BigInt, 8 Nachkommastellen) gerechnet.
+
+## Entwickeln
+
+```sh
+cd kit
+npm test                              # baut qkit.js und lässt 69 Tests laufen
+bash test/extra/run.sh                # zusätzlich: QR gegen Referenz-Encoder, echte Scanner, verfälschte Kamerabilder
+python3 test/extra/qr-kasse-ui.py     # Browser-Test der QR-Kasse (Playwright)
+node build.mjs list                   # Module und Abhängigkeiten
+node update-actions.mjs <Hub-Klon>    # Action-Liste aus dem Hub-Quellcode neu erzeugen
+npm run check-page                    # Prüfseite neu bauen
+npm run qr-page                       # QR-Kasse neu bauen
+```
+
+`pruefseite/index.html` ist eine kleine Q-App zum Testen in der Hub-Vorschau: Sie zeigt Modus, Umgebung und welche
+Actions das laufende UI wirklich anbietet – inklusive solcher, die das Kit noch nicht kennt.
+
+Quelle ist `src/`; `qkit.js` ist das Bauergebnis und wird mit eingecheckt, damit Apps es ohne Node nutzen können.
+Lizenz: MIT.

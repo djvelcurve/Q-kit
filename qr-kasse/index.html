@@ -1,0 +1,2980 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR-Kasse</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --fg:#e8eaf0; --dim:#98a0b3; --ok:#3ecf8e; --no:#ff6b6b; --warn:#f5b84a; --acc:#7aa2ff;
+    --qk-toast-bg:#242833; --qk-toast-fg:#e8eaf0; }
+  [data-theme="light"] { --bg:#f6f7f9; --panel:#fff; --line:#dfe3ea; --fg:#171a21; --dim:#5d6678; --ok:#12915c; --no:#c93434; --warn:#9a6200; --acc:#2f5fd0;
+    --qk-toast-bg:#171a21; --qk-toast-fg:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:20px 16px 64px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:28px 0 10px; }
+  p.lead { color:var(--dim); margin:6px 0 0; max-width:70ch; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:13px; color:var(--dim); margin:0 0 4px; }
+  input, select, textarea { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:100%; }
+  textarea { resize:vertical; min-height:60px; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  button { font:inherit; color:var(--fg); background:transparent; border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--acc); } button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .pay { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:20px; }
+  @media (max-width:760px) { .pay { grid-template-columns:1fr; } .pay > div:last-child { order:-1; max-width:360px; width:100%; margin:0 auto; } }
+  .coins { display:flex; flex-wrap:wrap; gap:6px; }
+  .coins button[aria-pressed="true"] { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .qrbox { background:#fff; border-radius:12px; padding:8px; aspect-ratio:1; display:grid; place-items:center; }
+  .qrbox svg { width:100%; height:100%; display:block; }
+  .qrbox.empty { background:var(--bg); border:1px dashed var(--line); color:var(--dim); text-align:center; padding:24px; font-size:14px; }
+  .big { font-size:24px; font-weight:650; font-variant-numeric:tabular-nums; margin:10px 0 0; text-align:center; }
+  .sub { color:var(--dim); font-size:13px; text-align:center; word-break:break-word; }
+  code.uri { display:block; font:12px/1.5 ui-monospace,Menlo,Consolas,monospace; word-break:break-all; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:10px; }
+  ul.notes { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:6px; font-size:13.5px; }
+  ul.notes li { padding-left:22px; position:relative; }
+  ul.notes li::before { position:absolute; left:0; top:0; }
+  .y::before { content:"✓"; color:var(--ok); } .n::before { content:"✗"; color:var(--no); } .w::before { content:"!"; color:var(--warn); font-weight:700; left:6px !important; }
+  .st { font-size:12.5px; margin-top:3px; min-height:1.3em; }
+  .st.ok { color:var(--ok); } .st.bad { color:var(--no); } .st.warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--dim); font-weight:500; font-size:12.5px; }
+  td.prices { font-variant-numeric:tabular-nums; font-size:13px; }
+  .muted { color:var(--dim); font-size:13px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid currentColor; }
+  .hub { color:var(--ok); } .web { color:var(--acc); } .demo, .offline { color:var(--warn); }
+  details summary { cursor:pointer; color:var(--dim); font-size:13px; margin-top:12px; }
+  #print { display:none; }
+  @media print {
+    body * { visibility:hidden; }
+    #print, #print * { visibility:visible; }
+    #print { display:block; position:absolute; inset:0; text-align:center; font:14pt system-ui,sans-serif; color:#000; }
+    #print svg { width:70mm; height:70mm; }
+  }
+</style>
+<!-- qkit:start -->
+<script>
+/*! QKit 0.2.0 — shared Qortal layer for Q-Apps. MIT License. Modules: core, actions, util, bridge, demo, identity, qdn, pay, social, crypto, i18n, theme, ui, next, qr, payreq.
+ *  Generated by kit/build.mjs — do not edit here, edit kit/src and rebuild. */
+
+/* ---- core.js ---- */
+/* Namespace, configuration, errors and a tiny event emitter. Every other module hangs off QKit. */
+var QKit = (function () {
+  'use strict';
+
+  var K = {
+    version: '0.2.0',
+    config: {
+      app: 'app',            // short app id, used in logs
+      prefix: 'app_',        // QDN identifier prefix for everything this app publishes
+      storagePrefix: 'app:', // localStorage key prefix
+      defaultLang: 'en',
+      langs: ['en'],
+      demo: true,            // fall back to the in-memory demo backend when no node is reachable
+      browserLang: true      // without a choice and without a UI language, use the browser's language
+    }
+  };
+
+  /* Errors carry a stable .code so UIs can react without parsing messages.
+   * Codes: NO_BRIDGE, NO_API, TIMEOUT, DECLINED, UNSUPPORTED, NO_ACCOUNT, NO_NAME, INVALID, HTTP, ERROR */
+  function QKitError(code, message, extra) {
+    var e = new Error(message || code);
+    e.name = 'QKitError';
+    e.code = code;
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) e[k] = extra[k];
+    return e;
+  }
+  K.error = QKitError;
+
+  var handlers = {};
+  K.on = function (evt, fn) {
+    (handlers[evt] = handlers[evt] || []).push(fn);
+    return function off() {
+      var list = handlers[evt] || [];
+      var i = list.indexOf(fn);
+      if (i >= 0) list.splice(i, 1);
+    };
+  };
+  K.emit = function (evt, data) {
+    (handlers[evt] || []).slice().forEach(function (fn) {
+      try { fn(data); } catch (e) { if (typeof console !== 'undefined') console.error('[QKit] handler for ' + evt, e); }
+    });
+  };
+
+  K.configure = function (cfg) {
+    if (cfg) for (var k in cfg) if (Object.prototype.hasOwnProperty.call(cfg, k)) K.config[k] = cfg[k];
+    return K.config;
+  };
+
+  /* One call to start: configure, detect the environment, wire i18n/theme if those modules are present. */
+  K.init = async function (cfg) {
+    K.configure(cfg);
+    var mode = await K.bridge.detect();
+    if (K.theme) K.theme.init();
+    if (K.i18n) K.i18n.init(cfg && cfg.i18n);
+    K.emit('ready', { mode: mode });
+    return mode;
+  };
+
+  return K;
+})();
+
+/* ---- actions.js ---- */
+/* Generated by update-actions.mjs from the Qortal-Hub source (master 112d0c4, 2026-11-08). Do not edit by hand.
+ * This is what the Hub's source offers; what a user's UI really offers is answered only by SHOW_ACTIONS
+ * (K.bridge.capabilities()). */
+(function (K) {
+  'use strict';
+  K.ACTIONS = {
+    source: 'Qortal-Hub master 112d0c4, 2026-11-08',
+    list: [
+      'ADD_FOREIGN_SERVER',
+      'ADD_GROUP_ADMIN',
+      'ADD_LIST_ITEMS',
+      'ADMIN_ACTION',
+      'BAN_FROM_GROUP',
+      'BUY_NAME',
+      'CANCEL_GROUP_BAN',
+      'CANCEL_GROUP_INVITE',
+      'CANCEL_SELL_NAME',
+      'CANCEL_TRADE_SELL_ORDER',
+      'CREATE_AND_COPY_EMBED_LINK',
+      'CREATE_GROUP',
+      'CREATE_POLL',
+      'CREATE_TRADE_BUY_ORDER',
+      'CREATE_TRADE_SELL_ORDER',
+      'DECRYPT_AESGCM',
+      'DECRYPT_DATA',
+      'DECRYPT_DATA_WITH_SHARING_KEY',
+      'DECRYPT_QORTAL_GROUP_DATA',
+      'DELETE_HOSTED_DATA',
+      'DELETE_LIST_ITEM',
+      'DEPLOY_AT',
+      'ENCRYPT_DATA',
+      'ENCRYPT_DATA_WITH_SHARING_KEY',
+      'ENCRYPT_QORTAL_GROUP_DATA',
+      'FETCH_BLOCK',
+      'FETCH_BLOCK_RANGE',
+      'FETCH_QDN_RESOURCE',
+      'FILE_SAVE_ABORT',
+      'FILE_SAVE_FINISH',
+      'FILE_SAVE_OPEN',
+      'FILE_SAVE_WRITE',
+      'GET_ACCOUNT_DATA',
+      'GET_ACCOUNT_NAMES',
+      'GET_ARRR_SYNC_STATUS',
+      'GET_AT',
+      'GET_AT_DATA',
+      'GET_BALANCE',
+      'GET_CROSSCHAIN_SERVER_INFO',
+      'GET_DAY_SUMMARY',
+      'GET_FOREIGN_FEE',
+      'GET_HOSTED_DATA',
+      'GET_LIST_ITEMS',
+      'GET_NAME_DATA',
+      'GET_NODE_INFO',
+      'GET_NODE_STATUS',
+      'GET_PRICE',
+      'GET_PRIMARY_NAME',
+      'GET_QDN_RESOURCE_METADATA',
+      'GET_QDN_RESOURCE_PROPERTIES',
+      'GET_QDN_RESOURCE_STATUS',
+      'GET_QDN_RESOURCE_URL',
+      'GET_SERVER_CONNECTION_HISTORY',
+      'GET_TX_ACTIVITY_SUMMARY',
+      'GET_USER_ACCOUNT',
+      'GET_USER_WALLET',
+      'GET_USER_WALLET_INFO',
+      'GET_USER_WALLET_TRANSACTIONS',
+      'GET_WALLET_BALANCE',
+      'INVITE_TO_GROUP',
+      'IS_USING_PUBLIC_NODE',
+      'JOIN_GROUP',
+      'KICK_FROM_GROUP',
+      'LEAVE_GROUP',
+      'LINK_TO_QDN_RESOURCE',
+      'LIST_ATS',
+      'LIST_GROUPS',
+      'LIST_QDN_RESOURCES',
+      'LOCK_TAB',
+      'MOQ_OBJECT_PUBLISH',
+      'MOQ_SESSION_CLOSE',
+      'MOQ_SESSION_METRICS',
+      'MOQ_SESSION_OPEN',
+      'MOQ_TRACK_SUBSCRIBE',
+      'MULTI_ASSET_PAYMENT_WITH_PRIVATE_DATA',
+      'NOTIFICATION_ADD',
+      'NOTIFICATION_GET',
+      'NOTIFICATION_HAS_PERMISSION',
+      'NOTIFICATION_MARK_SEEN',
+      'NOTIFICATION_PERMISSION',
+      'NOTIFICATION_REMOVE',
+      'OPEN_NEW_TAB',
+      'OPEN_USER_LOOKUP',
+      'PLAY_ENCRYPTED_MEDIA',
+      'PRIVATE_CHANNEL_CLOSE',
+      'PRIVATE_CHANNEL_OPEN',
+      'PRIVATE_CHANNEL_SEND',
+      'PRIVATE_CHANNEL_STATUS',
+      'PUBLISH_MULTIPLE_QDN_RESOURCES',
+      'PUBLISH_QDN_RESOURCE',
+      'REENCRYPT_GROUP_KEYS',
+      'REGISTER_NAME',
+      'REMOVE_FOREIGN_SERVER',
+      'REMOVE_GROUP_ADMIN',
+      'RNS_CLOSE',
+      'RNS_CONNECT',
+      'RNS_REQUEST',
+      'RNS_SEND',
+      'SAVE_FILE',
+      'SCREEN_CAPTURE_SELECT',
+      'SEARCH_CHAT_MESSAGES',
+      'SEARCH_NAMES',
+      'SEARCH_QDN_RESOURCES',
+      'SEARCH_TRANSACTIONS',
+      'SELL_NAME',
+      'SEND_CHAT_MESSAGE',
+      'SEND_COIN',
+      'SESSION_PERMISSIONS',
+      'SET_CURRENT_FOREIGN_SERVER',
+      'SHOW_ACTIONS',
+      'SHOW_PDF_READER',
+      'SIGN_FOREIGN_FEES',
+      'SIGN_QAPP_IDENTITY',
+      'SIGN_TRANSACTION',
+      'START_CROSSCHAIN_SERVER',
+      'TRANSFER_ASSET',
+      'UNLOCK_TAB',
+      'UPDATE_FOREIGN_FEE',
+      'UPDATE_GROUP',
+      'UPDATE_NAME',
+      'UPDATE_SUBSCRIPTIONS',
+      'VOTE_ON_POLL',
+      'WHICH_UI'
+    ],
+    /* Not in the list measured on 2026-09-05 (96 actions). Treat as optional: check K.bridge.supports() first. */
+    recent: [
+      'FILE_SAVE_ABORT',
+      'FILE_SAVE_FINISH',
+      'FILE_SAVE_OPEN',
+      'FILE_SAVE_WRITE',
+      'MOQ_OBJECT_PUBLISH',
+      'MOQ_SESSION_CLOSE',
+      'MOQ_SESSION_METRICS',
+      'MOQ_SESSION_OPEN',
+      'MOQ_TRACK_SUBSCRIBE',
+      'NOTIFICATION_ADD',
+      'NOTIFICATION_GET',
+      'NOTIFICATION_HAS_PERMISSION',
+      'NOTIFICATION_MARK_SEEN',
+      'NOTIFICATION_PERMISSION',
+      'NOTIFICATION_REMOVE',
+      'OPEN_USER_LOOKUP',
+      'PRIVATE_CHANNEL_CLOSE',
+      'PRIVATE_CHANNEL_OPEN',
+      'PRIVATE_CHANNEL_SEND',
+      'PRIVATE_CHANNEL_STATUS',
+      'RNS_CLOSE',
+      'RNS_CONNECT',
+      'RNS_REQUEST',
+      'RNS_SEND',
+      'SCREEN_CAPTURE_SELECT',
+      'SIGN_QAPP_IDENTITY',
+      'UPDATE_SUBSCRIPTIONS'
+    ]
+  };
+})(QKit);
+
+/* ---- util.js ---- */
+/* Small helpers: safe HTML, base64, storage, ids, coin amounts. All QDN content is untrusted and must be escaped. */
+(function (K) {
+  'use strict';
+
+  var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"'`]/g, function (c) { return ESC[c]; }); }
+
+  /* html`...` escapes every interpolation unless it is wrapped in raw() or is itself the result of html``. */
+  function Raw(s) { this.s = s; }
+  Raw.prototype.toString = function () { return this.s; };
+  function raw(s) { return new Raw(String(s)); }
+  function val(v) {
+    if (v == null || v === false) return '';
+    if (v instanceof Raw) return v.s;
+    if (Array.isArray(v)) return v.map(val).join('');
+    return esc(v);
+  }
+  function html(strings) {
+    var out = '';
+    for (var i = 0; i < strings.length; i++) {
+      out += strings[i];
+      if (i + 1 < arguments.length) out += val(arguments[i + 1]);
+    }
+    return new Raw(out);
+  }
+
+  function enc(s) { return encodeURIComponent(String(s)); }
+
+  /* ---- base64 (UTF-8 safe, chunked so large inputs do not overflow the call stack) ---- */
+  function bytesToB64(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(String(b64).replace(/\s+/g, ''));
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+  function b64utf8(str) { return bytesToB64(new TextEncoder().encode(String(str))); }
+  function utf8b64(b64) { return new TextDecoder().decode(b64ToBytes(b64)); }
+  function b64ToBlob(b64, type) { return new Blob([b64ToBytes(b64)], { type: type || 'application/octet-stream' }); }
+  function fileToB64(file) {
+    return file.arrayBuffer().then(function (buf) { return bytesToB64(new Uint8Array(buf)); });
+  }
+
+  /* ---- localStorage, namespaced per app; never throws (private mode, sandboxed frames) ---- */
+  function ls() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } }
+  var store = {
+    get: function (k, d) {
+      try { var s = ls(); var v = s ? s.getItem(K.config.storagePrefix + k) : null; return v == null ? d : JSON.parse(v); } catch (e) { return d; }
+    },
+    set: function (k, v) { try { var s = ls(); if (s) s.setItem(K.config.storagePrefix + k, JSON.stringify(v)); } catch (e) { /* unavailable or full */ } },
+    remove: function (k) { try { var s = ls(); if (s) s.removeItem(K.config.storagePrefix + k); } catch (e) { /* ignore */ } }
+  };
+
+  function randomId(len) {
+    var n = len || 12;
+    var abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var out = '';
+    var buf = new Uint8Array(n);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(buf);
+    else for (var i = 0; i < n; i++) buf[i] = Math.floor(Math.random() * 256);
+    for (var j = 0; j < n; j++) out += abc[buf[j] % abc.length];
+    return out;
+  }
+
+  /* Qortal names compare case-insensitively. */
+  function sameName(a, b) { return a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase(); }
+
+  /* ---- amounts: all supported coins use 8 decimals; BigInt units avoid float rounding ---- */
+  var UNIT = 100000000n;
+  function toUnits(dec) {
+    if (dec == null) return null;
+    var s = String(dec).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    var parts = s.split('.');
+    var frac = (parts[1] || '').slice(0, 8).padEnd(8, '0');
+    return BigInt(parts[0]) * UNIT + BigInt(frac);
+  }
+  function fromUnits(units) {
+    var v = BigInt(units);
+    var neg = v < 0n; if (neg) v = -v;
+    return (neg ? '-' : '') + (v / UNIT).toString() + '.' + (v % UNIT).toString().padStart(8, '0');
+  }
+  function formatAmount(units, maxDecimals) {
+    var s = fromUnits(units);
+    var parts = s.split('.');
+    var frac = parts[1].slice(0, maxDecimals == null ? 8 : maxDecimals).replace(/0+$/, '');
+    return frac ? parts[0] + '.' + frac : parts[0];
+  }
+
+  /* ---- shape checks for untrusted QDN JSON ---- */
+  function isStr(v, max) { return typeof v === 'string' && v.length <= (max || 10000); }
+  function isInt(v, min, max) { return Number.isInteger(v) && v >= (min == null ? -Infinity : min) && v <= (max == null ? Infinity : max); }
+  function isObj(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* Run async jobs with a concurrency cap; results keep input order. */
+  async function pool(items, limit, fn) {
+    var out = new Array(items.length);
+    var next = 0;
+    async function worker() {
+      while (next < items.length) {
+        var i = next++;
+        try { out[i] = await fn(items[i], i); } catch (e) { out[i] = undefined; }
+      }
+    }
+    var n = Math.max(1, Math.min(limit || 6, items.length));
+    var workers = [];
+    for (var w = 0; w < n; w++) workers.push(worker());
+    await Promise.all(workers);
+    return out;
+  }
+
+  K.util = {
+    esc: esc, raw: raw, html: html, enc: enc,
+    bytesToB64: bytesToB64, b64ToBytes: b64ToBytes, b64utf8: b64utf8, utf8b64: utf8b64, b64ToBlob: b64ToBlob, fileToB64: fileToB64,
+    store: store, randomId: randomId, sameName: sameName,
+    UNIT: UNIT, toUnits: toUnits, fromUnits: fromUnits, formatAmount: formatAmount,
+    isStr: isStr, isInt: isInt, isObj: isObj,
+    sleep: sleep, pool: pool
+  };
+})(QKit);
+
+/* ---- bridge.js ---- */
+/* Environment detection and the two ways to reach Qortal:
+ *   - reads:  the node's Core API by RELATIVE path (works in the Hub, on gateways, for visitors without an account)
+ *   - writes: qortalRequest (only inside a Qortal UI)
+ * Modes: 'hub' (bridge present), 'web' (no bridge, node API reachable), 'demo' (neither; in-memory backend),
+ *        'offline' (neither, and the demo module is not bundled or disabled).
+ * Never hard-code a host, not even a Qortal one: the CSP differs per environment and only relative paths are safe everywhere. */
+(function (K) {
+  'use strict';
+
+  var mode = 'unknown';
+  var qrFn = null;
+  var apiOk = false;
+  var demo = null;
+  var actions = null;      // Set of action names reported by SHOW_ACTIONS, or null if unknown
+  var envCache = null;
+
+  /* qortalRequest is injected by the node as a top-level const, so window.qortalRequest is undefined in the Hub.
+   * Check the bare identifier first, then global eval, then window (older UIs). */
+  function findQR() {
+    try { if (typeof qortalRequest === 'function') return qortalRequest; } catch (e) { /* not declared */ }
+    try {
+      var f = (0, eval)('typeof qortalRequest !== "undefined" ? qortalRequest : undefined');
+      if (typeof f === 'function') return f;
+    } catch (e) { /* eval blocked by CSP */ }
+    if (typeof window !== 'undefined' && typeof window.qortalRequest === 'function') return window.qortalRequest;
+    return null;
+  }
+
+  /* Values the node sets for the app before it runs. An app knows its own identity without any request. */
+  function ctx() {
+    return {
+      name: typeof _qdnName !== 'undefined' ? _qdnName : null,
+      service: typeof _qdnService !== 'undefined' ? _qdnService : null,
+      identifier: typeof _qdnIdentifier !== 'undefined' ? _qdnIdentifier : null,
+      path: typeof _qdnPath !== 'undefined' ? _qdnPath : null,
+      base: typeof _qdnBase !== 'undefined' ? _qdnBase : null,
+      theme: typeof _qdnTheme !== 'undefined' ? _qdnTheme : null,
+      lang: typeof _qdnLang !== 'undefined' ? _qdnLang : null,
+      context: typeof _qdnContext !== 'undefined' ? _qdnContext : null
+    };
+  }
+
+  function fetchTimeout(path, ms, init) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+    var opts = Object.assign({ headers: { Accept: 'application/json, text/plain, */*' } }, init || {});
+    if (ctl) opts.signal = ctl.signal;
+    return fetch(path, opts).finally(function () { clearTimeout(t); });
+  }
+
+  async function probe() {
+    if (typeof fetch !== 'function') return false;
+    try {
+      var r = await fetchTimeout('/blocks/height', 5000);
+      if (!r.ok) return false;
+      return /^\d+$/.test((await r.text()).trim());
+    } catch (e) { return false; }
+  }
+
+  async function detect() {
+    var loc = typeof location !== 'undefined' ? location : null;
+    var forceDemo = !!loc && (/[?&#]demo=1\b/.test(loc.href) || loc.protocol === 'file:');
+    qrFn = forceDemo ? null : findQR();
+    apiOk = forceDemo ? false : await probe();
+    actions = null; envCache = null; demo = null;
+    if (qrFn) mode = 'hub';
+    else if (apiOk) mode = 'web';
+    else if (K.demo && K.config.demo !== false) { mode = 'demo'; demo = K.demo.create(); }
+    else mode = 'offline';
+    return mode;
+  }
+
+  /* Read from the Core API. Returns parsed JSON when possible, otherwise text. */
+  async function api(path, timeout) {
+    if (mode === 'demo') return demo.get(path);
+    if (!apiOk) throw K.error('NO_API', 'Core API not reachable: ' + path);
+    var r;
+    try { r = await fetchTimeout(path, timeout || 25000); }
+    catch (e) { throw K.error(e && e.name === 'AbortError' ? 'TIMEOUT' : 'HTTP', 'Request failed: ' + path); }
+    var txt = await r.text();
+    if (!r.ok) throw K.error('HTTP', 'HTTP ' + r.status + ' ' + path, { status: r.status, body: txt });
+    try { return JSON.parse(txt); } catch (e) { return txt; }
+  }
+
+  function normalizeError(err) {
+    if (err && err.name === 'QKitError') return err;
+    var msg = typeof err === 'string' ? err : (err && (err.error || err.message)) || 'ERROR';
+    if (typeof msg !== 'string') msg = 'ERROR';
+    var code = 'ERROR';
+    if (/declin|denied|reject|not allowed|cancel/i.test(msg)) code = 'DECLINED';
+    else if (/public node/i.test(msg)) code = 'PUBLIC_NODE';
+    else if (/missing fields?/i.test(msg)) code = 'INVALID';
+    return K.error(code, msg, { cause: err });
+  }
+
+  /* qortalRequest with a timeout. Unknown actions are never answered by the Hub, so silence must not hang the UI.
+   * Default is long because many actions wait for the user to approve a dialog; pass a short timeout for plain reads. */
+  async function request(payload, timeout) {
+    if (mode === 'demo') {
+      try { return await demo.request(payload); } catch (e) { throw normalizeError(e); }
+    }
+    if (mode !== 'hub' || !qrFn) throw K.error('NO_BRIDGE', 'qortalRequest is not available here');
+    var timer;
+    var res;
+    try {
+      res = await Promise.race([
+        qrFn(payload),
+        new Promise(function (_, rej) {
+          timer = setTimeout(function () { rej(K.error('TIMEOUT', 'No answer for ' + (payload && payload.action))); }, timeout || 10 * 60 * 1000);
+        })
+      ]);
+    } catch (e) { throw normalizeError(e); }
+    finally { clearTimeout(timer); }
+    if (res && typeof res === 'object' && res.error) throw normalizeError(res);
+    return res;
+  }
+
+  /* Which actions does this UI really offer? SHOW_ACTIONS is the only reliable source:
+   * docs lag behind, and a timeout proves neither existence nor absence. */
+  async function capabilities(force) {
+    if (actions && !force) return actions;
+    if (mode !== 'hub' && mode !== 'demo') return null;
+    try {
+      var list = await request({ action: 'SHOW_ACTIONS' }, 8000);
+      if (Array.isArray(list)) actions = new Set(list);
+    } catch (e) { actions = null; }
+    return actions;
+  }
+  /* true / false once capabilities() has answered, null while unknown. */
+  function supports(action) { return actions ? actions.has(action) : null; }
+  /* Throws UNSUPPORTED if the UI is known not to offer the action; lets it through while unknown. */
+  async function need(action) {
+    await capabilities();
+    if (supports(action) === false) throw K.error('UNSUPPORTED', action + ' is not available in this Qortal UI');
+  }
+
+  /* Two classes of users exist: own node vs. public node. Node-bound actions fail on a public node. */
+  async function env(force) {
+    if (envCache && !force) return envCache;
+    var e = { mode: mode, apiOk: apiOk, ui: null, publicNode: null, ctx: ctx() };
+    if (mode === 'hub' || mode === 'demo') {
+      try { e.ui = await request({ action: 'WHICH_UI' }, 8000); } catch (x) { /* unknown */ }
+      try { e.publicNode = !!(await request({ action: 'IS_USING_PUBLIC_NODE' }, 8000)); } catch (x) { /* unknown */ }
+    }
+    envCache = e;
+    return e;
+  }
+
+  /* Messages the host posts to the app. They are hints, not authority: never act on their content without checks.
+   * Re-emitted as 'host:<ACTION>', e.g. K.on('host:THEME_CHANGED', fn). */
+  var HOST_EVENTS = ['THEME_CHANGED', 'LANGUAGE_CHANGED', 'NAVIGATE_TO_PATH', 'PUBLISH_STATUS', 'QDN_RESOURCE_DISPLAYED',
+    'RNS_MESSAGE', 'RNS_CONNECTION_STATE', 'PRIVATE_CHANNEL_MESSAGE', 'MOQ_OBJECT', 'MOQ_ERROR'];
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('message', function (ev) {
+      var d = ev && ev.data;
+      if (!d || typeof d !== 'object' || typeof d.action !== 'string') return;
+      if (HOST_EVENTS.indexOf(d.action) < 0) return;
+      K.emit('host:' + d.action, d);
+      K.emit('host', d);
+    });
+  }
+
+  K.bridge = {
+    detect: detect, api: api, request: request, ctx: ctx,
+    capabilities: capabilities, supports: supports, need: need, env: env,
+    get mode() { return mode; },
+    get apiOk() { return apiOk || mode === 'demo'; },
+    get canWrite() { return mode === 'hub' || mode === 'demo'; },
+    get demo() { return demo; },
+    HOST_EVENTS: HOST_EVENTS
+  };
+})(QKit);
+
+/* ---- demo.js ---- */
+/* In-memory stand-in for a node and a Qortal UI, so an app can be opened and explored anywhere:
+ * as a local file, in a normal browser, in a store listing. Nothing leaves the page. Activated automatically
+ * when neither the bridge nor the Core API is reachable, or with ?demo=1.
+ * Apps extend it with K.bridge.demo.seed([...]) and K.bridge.demo.handle('ACTION', fn). */
+(function (K) {
+  'use strict';
+  var U = K.util;
+
+  function create(opts) {
+    opts = opts || {};
+    var address = opts.address || 'QdemoAddress1111111111111111111111';
+    var names = opts.names || ['DemoUser'];
+    var balances = Object.assign({ QORT: '100.00000000', BTC: '0.01000000', LTC: '1.00000000', DOGE: '500.00000000',
+      DGB: '1000.00000000', RVN: '1000.00000000', ARRR: '50.00000000' }, opts.balances || {});
+    var groups = opts.groups || [];
+    var resources = [];            // { service, name, identifier, data64, created, updated, metadata }
+    var custom = {};
+    var log = [];
+    var height = 2000000;
+    var clock = 0;
+    function now() { return Date.now() + (clock++); }
+
+    function find(service, name, identifier) {
+      return resources.find(function (r) {
+        return r.service === service && U.sameName(r.name, name) && (r.identifier || '') === (identifier || '');
+      });
+    }
+
+    function put(r) {
+      var hit = find(r.service, r.name, r.identifier);
+      var t = now();
+      var rec = {
+        service: r.service, name: r.name, identifier: r.identifier || '',
+        data64: r.data64 != null ? r.data64 : U.b64utf8(typeof r.data === 'string' ? r.data : JSON.stringify(r.data)),
+        created: hit ? hit.created : t, updated: hit ? t : null,
+        metadata: { title: r.title, description: r.description, category: r.category, tags: r.tags }
+      };
+      if (hit) resources[resources.indexOf(hit)] = rec; else resources.push(rec);
+      return rec;
+    }
+
+    function listing(r) {
+      return { name: r.name, service: r.service, identifier: r.identifier, created: r.created, updated: r.updated,
+        size: r.data64.length, latestSignature: 'demo' + (r.updated || r.created), metadata: r.metadata };
+    }
+
+    function searchRes(q) {
+      var names_ = q.names || [];
+      var out = resources.filter(function (r) {
+        if (q.service && r.service !== q.service) return false;
+        if (q.identifier != null && q.identifier !== '') {
+          if (q.prefix ? r.identifier.indexOf(q.identifier) !== 0 : r.identifier !== q.identifier) return false;
+        }
+        if (names_.length && !names_.some(function (n) { return U.sameName(n, r.name); })) return false;
+        if (q.query && (r.identifier + ' ' + r.name + ' ' + (r.metadata.title || '')).toLowerCase().indexOf(String(q.query).toLowerCase()) < 0) return false;
+        return true;
+      }).map(listing);
+      out.sort(function (a, b) { return (a.updated || a.created) - (b.updated || b.created); });
+      if (q.reverse) out.reverse();
+      var off = Number(q.offset) || 0;
+      var lim = Number(q.limit) || 0;
+      return lim ? out.slice(off, off + lim) : out.slice(off);
+    }
+
+    function decode(rec) {
+      var txt = U.utf8b64(rec.data64);
+      try { return JSON.parse(txt); } catch (e) { return txt; }
+    }
+
+    function notFound(path) { throw K.error('HTTP', 'HTTP 404 ' + path, { status: 404 }); }
+
+    /* ---- Core API (reads) ---- */
+    async function get(path) {
+      var u = new URL(path, 'http://demo.local');
+      var seg = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+      var q = u.searchParams;
+      if (u.pathname === '/blocks/height') return height;
+      if (seg[0] === 'names' && seg[1] === 'address') return seg[2] === address ? names.map(function (n) { return { name: n, owner: address }; }) : [];
+      if (seg[0] === 'names' && seg[1] === 'primary') return seg[2] === address && names[0] ? { name: names[0], owner: address } : notFound(path);
+      if (seg[0] === 'names' && seg.length === 2) {
+        var n = names.find(function (x) { return U.sameName(x, seg[1]); });
+        return n ? { name: n, owner: address, data: '' } : notFound(path);
+      }
+      if (seg[0] === 'addresses' && seg[1] === 'balance') return seg[2] === address ? Number(balances.QORT) : 0;
+      if (seg[0] === 'groups' && seg[1] === 'member') return seg[2] === address ? groups.slice() : [];
+      if (u.pathname === '/arbitrary/resources/search') {
+        return searchRes({
+          service: q.get('service'), identifier: q.get('identifier'), prefix: q.get('prefix') === 'true',
+          names: q.getAll('name'), query: q.get('query'), reverse: q.get('reverse') === 'true',
+          limit: q.get('limit'), offset: q.get('offset')
+        });
+      }
+      if (seg[0] === 'arbitrary' && seg[1] === 'resource' && seg[2] === 'status') {
+        return find(seg[3], seg[4], seg[5]) ? { status: 'READY', percentLoaded: 100 } : { status: 'NOT_PUBLISHED' };
+      }
+      if (seg[0] === 'arbitrary' && seg.length >= 3) {
+        var rec = find(seg[1], seg[2], seg[3]);
+        return rec ? decode(rec) : notFound(path);
+      }
+      return notFound(path);
+    }
+
+    /* ---- qortalRequest (writes and UI functions) ---- */
+    var ACTIONS = {
+      SHOW_ACTIONS: function () { return Object.keys(ACTIONS).concat(Object.keys(custom)); },
+      WHICH_UI: function () { return 'DEMO'; },
+      IS_USING_PUBLIC_NODE: function () { return false; },
+      GET_USER_ACCOUNT: function () { return { address: address, publicKey: 'demoPublicKey' }; },
+      GET_ACCOUNT_NAMES: function () { return names.map(function (n) { return { name: n, owner: address }; }); },
+      GET_PRIMARY_NAME: function () { return names[0] || ''; },
+      GET_NAME_DATA: function (p) { return get('/names/' + U.enc(p.name)); },
+      GET_WALLET_BALANCE: function (p) { return balances[p.coin] != null ? balances[p.coin] : '0.00000000'; },
+      GET_USER_WALLET: function (p) { return { address: p.coin === 'QORT' ? address : 'demo-' + p.coin + '-address' }; },
+      SEARCH_QDN_RESOURCES: function (p) { return searchRes(p); },
+      FETCH_QDN_RESOURCE: function (p) {
+        var rec = find(p.service, p.name, p.identifier);
+        if (!rec) throw new Error('Resource not found');
+        return p.encoding === 'base64' ? rec.data64 : decode(rec);
+      },
+      GET_QDN_RESOURCE_STATUS: function (p) { return get('/arbitrary/resource/status/' + [p.service, p.name, p.identifier || ''].map(U.enc).join('/')); },
+      PUBLISH_QDN_RESOURCE: async function (p) {
+        if (!names.some(function (n) { return U.sameName(n, p.name); })) throw new Error('Name is not owned by this account');
+        var data64 = p.data64 != null ? p.data64 : p.base64;
+        if (data64 == null && p.file) data64 = await U.fileToB64(p.file);
+        if (data64 == null) throw new Error('Missing fields: data64');
+        put({ service: p.service, name: p.name, identifier: p.identifier, data64: data64,
+          title: p.title, description: p.description, category: p.category, tags: p.tags });
+        return { signature: 'demoSig' + now(), timestamp: Date.now() };
+      },
+      PUBLISH_MULTIPLE_QDN_RESOURCES: function (p) {
+        return Promise.all((p.resources || []).map(function (r) { return ACTIONS.PUBLISH_QDN_RESOURCE(r); }));
+      },
+      SEND_COIN: function (p) {
+        var have = U.toUnits(balances[p.coin]);
+        var amt = U.toUnits(p.amount);
+        if (have == null || amt == null) throw new Error('Missing fields: coin, amount');
+        if (amt > have) throw new Error('Insufficient funds');
+        balances[p.coin] = U.fromUnits(have - amt);
+        return { signature: 'demoPay' + now(), coin: p.coin, recipient: p.recipient, amount: p.amount };
+      },
+      JOIN_GROUP: function (p) {
+        if (!groups.some(function (g) { return g.groupId === Number(p.groupId); })) groups.push({ groupId: Number(p.groupId), groupName: 'Demo group ' + p.groupId });
+        return { signature: 'demoJoin' + now() };
+      },
+      SEND_CHAT_MESSAGE: function () { return { signature: 'demoChat' + now() }; },
+      OPEN_NEW_TAB: function () { return true; },
+      ENCRYPT_DATA: function (p) { return 'demoenc:' + p.data64; },
+      DECRYPT_DATA: function (p) { return String(p.encryptedData).replace(/^demoenc:/, ''); },
+      ENCRYPT_QORTAL_GROUP_DATA: function (p) { return 'demogrp:' + p.data64; },
+      DECRYPT_QORTAL_GROUP_DATA: function (p) { return String(p.data64).replace(/^demogrp:/, ''); }
+    };
+
+    /* Unknown actions reject immediately (the real Hub never answers them — the kit's timeout covers that). */
+    async function request(payload) {
+      var a = payload && payload.action;
+      log.push(payload);
+      var fn = custom[a] || ACTIONS[a];
+      if (!fn) throw K.error('UNSUPPORTED', a + ' is not part of the demo');
+      return fn(payload);
+    }
+
+    return {
+      get: get, request: request,
+      /* seed([{ service, name, identifier, data }]) — preload example content. */
+      seed: function (list) { (list || []).forEach(put); },
+      /* handle('ACTION', payload => result) — add or replace an action. */
+      handle: function (action, fn) { custom[action] = fn; },
+      get log() { return log; },
+      get resources() { return resources.map(listing); },
+      address: address, names: names, balances: balances
+    };
+  }
+
+  K.demo = { create: create };
+})(QKit);
+
+/* ---- identity.js ---- */
+/* Account, names, active name, avatar. One address can own several names; the app works under one "active" name. */
+(function (K) {
+  'use strict';
+  var U = K.util, B = K.bridge;
+  var me = null;
+
+  async function namesOf(address) {
+    try {
+      var r = await B.api('/names/address/' + U.enc(address));
+      return (Array.isArray(r) ? r : []).map(function (n) { return n && n.name; }).filter(Boolean);
+    } catch (e) {
+      if (!B.canWrite) return [];
+      try {
+        var b = await B.request({ action: 'GET_ACCOUNT_NAMES', address: address }, 15000);
+        return (Array.isArray(b) ? b : []).map(function (n) { return n && n.name; }).filter(Boolean);
+      } catch (x) { return []; }
+    }
+  }
+
+  async function primaryOf(address) {
+    try {
+      var p = await B.api('/names/primary/' + U.enc(address));
+      return p && p.name ? p.name : null;
+    } catch (e) {
+      if (!B.canWrite) return null;
+      try {
+        var b = await B.request({ action: 'GET_PRIMARY_NAME', address: address }, 15000);
+        return typeof b === 'string' ? (b || null) : (b && b.name) || null;
+      } catch (x) { return null; }
+    }
+  }
+
+  async function refresh(acc) {
+    acc = acc || me;
+    if (!acc) return null;
+    var list = await namesOf(acc.address);
+    var primary = await primaryOf(acc.address);
+    var active = U.store.get('name:' + acc.address, null);
+    if (!list.some(function (n) { return U.sameName(n, active); })) {
+      active = (primary && list.find(function (n) { return U.sameName(n, primary); })) || list[0] || null;
+    }
+    me = { address: acc.address, publicKey: acc.publicKey || null, names: list, name: active, primary: primary };
+    K.emit('identity', me);
+    return me;
+  }
+
+  /* Asks the UI for the account (the user may see a permission dialog the first time). */
+  async function connect() {
+    var acc = await B.request({ action: 'GET_USER_ACCOUNT' });
+    if (!acc || !acc.address) throw K.error('NO_ACCOUNT', 'No account returned');
+    U.store.set('connected', true);
+    return refresh(acc);
+  }
+
+  /* Reconnect quietly on load if the user connected before. Returns null instead of throwing. */
+  async function resume() {
+    if (!B.canWrite || !U.store.get('connected', false)) return null;
+    try { return await connect(); } catch (e) { return null; }
+  }
+
+  function disconnect() { me = null; U.store.set('connected', false); K.emit('identity', null); }
+
+  function setActiveName(name) {
+    if (!me) return;
+    var hit = me.names.find(function (n) { return U.sameName(n, name); });
+    if (!hit) throw K.error('NO_NAME', 'Name does not belong to this account');
+    me.name = hit;
+    U.store.set('name:' + me.address, hit);
+    K.emit('identity', me);
+  }
+
+  function isMine(name) { return !!(me && me.names.some(function (n) { return U.sameName(n, name); })); }
+
+  /* Throws a clear error when an action needs a registered name (publishing always does). */
+  function requireName() {
+    if (!me) throw K.error('NO_ACCOUNT', 'Not connected');
+    if (!me.name) throw K.error('NO_NAME', 'This account has no registered name');
+    return me.name;
+  }
+
+  /* Avatars live at a fixed place: service THUMBNAIL, identifier qortal_avatar. Usable directly as <img src>. */
+  function avatarUrl(name) { return '/arbitrary/THUMBNAIL/' + U.enc(name) + '/qortal_avatar?async=true'; }
+
+  /* Public key of an address (exists once the account has sent a transaction). */
+  async function publicKeyOf(address) {
+    try {
+      var r = await B.api('/addresses/publickey/' + U.enc(address));
+      if (typeof r === 'string' && r.trim().length > 20) return r.trim();
+    } catch (e) { /* fall back to the UI */ }
+    if (!B.canWrite) return null;
+    try { var a = await B.request({ action: 'GET_ACCOUNT_DATA', address: address }, 20000); return (a && a.publicKey) || null; }
+    catch (e) { return null; }
+  }
+
+  async function nameInfo(name) {
+    try { return await B.api('/names/' + U.enc(name)); }
+    catch (e) {
+      if (e && e.code === 'HTTP') return null;
+      if (!B.canWrite) return null;
+      try { return await B.request({ action: 'GET_NAME_DATA', name: name }, 15000); } catch (x) { return null; }
+    }
+  }
+
+  /* Opens the UI's registration flow. The name is only usable after the transaction confirms. */
+  function registerName(name, description) {
+    return B.request({ action: 'REGISTER_NAME', name: name, description: description || '' });
+  }
+
+  K.identity = { publicKeyOf: publicKeyOf,
+    connect: connect, resume: resume, disconnect: disconnect, refresh: refresh,
+    setActiveName: setActiveName, isMine: isMine, requireName: requireName,
+    avatarUrl: avatarUrl, nameInfo: nameInfo, namesOf: namesOf, primaryOf: primaryOf, registerName: registerName,
+    get me() { return me; }
+  };
+})(QKit);
+
+/* ---- qdn.js ---- */
+/* QDN data layer. A resource is name + service + identifier; the app prefix on the identifier is the convention
+ * that lets an app find its own data again. QDN is permissionless: anyone can publish under your prefix with THEIR
+ * name, so never assume origin and always validate content on the client. */
+(function (K) {
+  'use strict';
+  var U = K.util, B = K.bridge;
+  var cache = new Map();
+  var MAX_IDENTIFIER = 64;
+
+  /* ident('lot', id) -> '<prefix>lot_<id>'. Only characters that are safe in URLs and identifiers. */
+  function ident() {
+    var parts = Array.prototype.slice.call(arguments).map(function (p) { return String(p); });
+    var id = K.config.prefix + parts.join('_');
+    if (!/^[A-Za-z0-9_\-.]+$/.test(id)) throw K.error('INVALID', 'Identifier has unsupported characters: ' + id);
+    if (id.length > MAX_IDENTIFIER) throw K.error('INVALID', 'Identifier longer than ' + MAX_IDENTIFIER + ' characters: ' + id);
+    return id;
+  }
+
+  /* camelCase option -> Core API query parameter */
+  var QUERY = {
+    service: 'service', query: 'query', identifier: 'identifier', prefix: 'prefix', mode: 'mode',
+    exactMatchNames: 'exactmatchnames', default: 'default', limit: 'limit', offset: 'offset', reverse: 'reverse',
+    includeStatus: 'includestatus', includeMetadata: 'includemetadata', nameFilter: 'namefilter',
+    followedOnly: 'followedonly', excludeBlocked: 'excludeblocked', before: 'before', after: 'after',
+    title: 'title', description: 'description', keywords: 'keywords'
+  };
+
+  /* Search resources. Defaults to this app's prefix. Reads via the Core API, falls back to the bridge. */
+  async function search(params) {
+    var p = Object.assign({ mode: 'ALL', service: 'JSON', identifier: K.config.prefix, prefix: true, limit: 100, reverse: true }, params || {});
+    var qs = [];
+    Object.keys(p).forEach(function (k) {
+      if (p[k] == null || k === 'names' || k === 'name') return;
+      if (QUERY[k]) qs.push(QUERY[k] + '=' + U.enc(p[k]));
+    });
+    var names = p.names || (p.name ? [p.name] : []);
+    names.forEach(function (n) { qs.push('name=' + U.enc(n)); });
+    if (names.length && p.exactMatchNames == null) qs.push('exactmatchnames=true');
+    try {
+      var r = await B.api('/arbitrary/resources/search?' + qs.join('&'));
+      return Array.isArray(r) ? r : [];
+    } catch (e) {
+      // Without a reachable API, and also when a public gateway times out or fails, the UI's own node may still answer.
+      // A 4xx is a real answer about the query and is not retried.
+      var clientError = e.code === 'HTTP' && e.status >= 400 && e.status < 500;
+      if (!B.canWrite || clientError || B.mode === 'demo') throw e;
+      var req = { action: 'SEARCH_QDN_RESOURCES' };
+      Object.keys(p).forEach(function (k) { if (p[k] != null && k !== 'names' && k !== 'name') req[k] = p[k]; });
+      if (names.length) { req.names = names; if (req.exactMatchNames == null) req.exactMatchNames = true; }
+      var b = await B.request(req, 30000);
+      return Array.isArray(b) ? b : [];
+    }
+  }
+
+  function url(service, name, identifier, path) {
+    var u = '/arbitrary/' + U.enc(service) + '/' + U.enc(name);
+    if (identifier != null && identifier !== '') u += '/' + U.enc(identifier);
+    if (path) u += '?filepath=' + U.enc(path);
+    return u;
+  }
+
+  /* Fetch one resource. Returns parsed JSON for JSON content, text otherwise; null when missing.
+   * opts.sig (the resource's latest signature / updated timestamp) makes the cache version-aware. */
+  async function fetchOne(service, name, identifier, opts) {
+    opts = opts || {};
+    var key = service + '/' + String(name).toLowerCase() + '/' + identifier + '@' + (opts.sig || '');
+    if (opts.sig && cache.has(key)) return cache.get(key);
+    var d;
+    try {
+      d = await B.api(url(service, name, identifier), opts.timeout);
+    } catch (e) {
+      if (e.code === 'HTTP' && (e.status === 404 || e.status === 400)) return null;
+      if (e.code !== 'NO_API' || !B.canWrite) throw e;
+      d = await B.request({ action: 'FETCH_QDN_RESOURCE', service: service, name: name, identifier: identifier }, opts.timeout || 60000);
+    }
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { /* keep text */ } }
+    if (opts.sig && d != null) cache.set(key, d);
+    return d;
+  }
+
+  /* Fetch JSON and run it through a validator. validate(data, resource) returns the cleaned object or null.
+   * Anything that fails validation is treated as if it did not exist. */
+  async function read(resource, validate) {
+    var d = await fetchOne(resource.service || 'JSON', resource.name, resource.identifier,
+      { sig: resource.latestSignature || resource.updated || resource.created });
+    if (!U.isObj(d) && !Array.isArray(d)) return null;
+    if (!validate) return d;
+    try { return validate(d, resource) || null; } catch (e) { return null; }
+  }
+
+  /* The common list pattern: search by prefix, fetch each, validate, drop the invalid. Order follows the search. */
+  async function loadAll(params, validate, concurrency) {
+    var found = await search(params);
+    var items = await U.pool(found, concurrency || 6, async function (res) {
+      var data = await read(res, validate);
+      return data ? { resource: res, data: data } : null;
+    });
+    return items.filter(Boolean);
+  }
+
+  function resolveName(name) { return name || (K.identity ? K.identity.requireName() : null); }
+
+  function toResource(r) {
+    var out = {
+      service: r.service || 'JSON',
+      identifier: r.identifier,
+      name: resolveName(r.name)
+    };
+    if (!out.name) throw K.error('NO_NAME', 'Publishing needs a registered name');
+    if (!out.identifier) throw K.error('INVALID', 'Publishing needs an identifier');
+    if (r.file) out.file = r.file;                                   // File/Blob: the Hub transports it natively, no base64 needed
+    else if (r.data64) out.data64 = r.data64;
+    else if (r.data !== undefined) out.data64 = U.b64utf8(typeof r.data === 'string' ? r.data : JSON.stringify(r.data));
+    else throw K.error('INVALID', 'Nothing to publish (data, data64 or file)');
+    ['filename', 'title', 'description', 'category', 'tags', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5',
+      'encrypt', 'publicKeys', 'appFee', 'appFeeRecipient', 'disableEncrypt'].forEach(function (k) {
+      if (r[k] !== undefined) out[k] = r[k];
+    });
+    return out;
+  }
+
+  /* Publish or update one resource. Update = publish again with the same name/service/identifier.
+   * The user confirms in a dialog; the promise resolves after the transaction is submitted. */
+  async function publish(r) {
+    var res = toResource(r);
+    var out = await B.request(Object.assign({ action: 'PUBLISH_QDN_RESOURCE' }, res));
+    K.emit('published', { resources: [res] });
+    return out;
+  }
+
+  /* Several resources with one confirmation (e.g. images plus the JSON that references them). */
+  async function publishMany(list) {
+    var resources = list.map(toResource);
+    var out = await B.request({ action: 'PUBLISH_MULTIPLE_QDN_RESOURCES', resources: resources });
+    K.emit('published', { resources: resources });
+    return out;
+  }
+
+  /* Availability of a resource on this node (PUBLISHED, DOWNLOADING, READY, ...). New content is often
+   * hosted by few nodes, so UIs should show progress instead of an error. */
+  async function status(service, name, identifier) {
+    try {
+      return await B.api('/arbitrary/resource/status/' + U.enc(service) + '/' + U.enc(name) + (identifier ? '/' + U.enc(identifier) : ''));
+    } catch (e) {
+      if (e.code !== 'NO_API' || !B.canWrite) throw e;
+      return B.request({ action: 'GET_QDN_RESOURCE_STATUS', service: service, name: name, identifier: identifier }, 30000);
+    }
+  }
+
+  /* Per-user app data under the active name: cloud saves, settings, backups recognised on any device. */
+  function saveMine(key, data, extra) {
+    return publish(Object.assign({ service: 'JSON', identifier: ident(key), data: data }, extra || {}));
+  }
+  async function loadMine(key, validate) {
+    var name = resolveName();
+    var d = await fetchOne('JSON', name, ident(key), {});
+    if (d == null) return null;
+    if (!validate) return d;
+    try { return validate(d) || null; } catch (e) { return null; }
+  }
+
+  K.qdn = {
+    ident: ident, search: search, url: url, fetch: fetchOne, read: read, loadAll: loadAll,
+    publish: publish, publishMany: publishMany, status: status, saveMine: saveMine, loadMine: loadMine,
+    clearCache: function () { cache.clear(); },
+    MAX_IDENTIFIER: MAX_IDENTIFIER
+  };
+})(QKit);
+
+/* ---- pay.js ---- */
+/* Coins the Qortal wallet supports, balances and sending. Amounts are decimal strings; math is done in BigInt units. */
+(function (K) {
+  'use strict';
+  var U = K.util, B = K.bridge;
+
+  var COINS = {
+    QORT: { name: 'Qortal', chain: null },
+    BTC: { name: 'Bitcoin', chain: 'BITCOIN' },
+    LTC: { name: 'Litecoin', chain: 'LITECOIN' },
+    DOGE: { name: 'Dogecoin', chain: 'DOGECOIN' },
+    DGB: { name: 'DigiByte', chain: 'DIGIBYTE' },
+    RVN: { name: 'Ravencoin', chain: 'RAVENCOIN' },
+    ARRR: { name: 'Pirate Chain', chain: 'PIRATECHAIN' }
+  };
+  var LIST = Object.keys(COINS);
+
+  function check(coin) {
+    if (!COINS[coin]) throw K.error('INVALID', 'Unknown coin: ' + coin);
+    return coin;
+  }
+
+  /* Foreign coins need their wallet loaded once in the UI before they work; ARRR does not work through
+   * public gateway nodes. Returns { ok, reason } so the UI can explain instead of failing late. */
+  async function usable(coin) {
+    check(coin);
+    if (!B.canWrite) return { ok: false, reason: 'NO_BRIDGE' };
+    if (coin === 'ARRR') {
+      var e = await B.env();
+      if (e.publicNode) return { ok: false, reason: 'PUBLIC_NODE' };
+    }
+    return { ok: true, reason: null };
+  }
+
+  /* Balance of the connected user as a decimal string. */
+  async function balance(coin) {
+    check(coin);
+    if (coin === 'QORT' && K.identity && K.identity.me) {
+      try {
+        var r = await B.api('/addresses/balance/' + U.enc(K.identity.me.address));
+        return String(r);
+      } catch (e) { /* fall through to the bridge */ }
+    }
+    var b = await B.request({ action: 'GET_WALLET_BALANCE', coin: coin }, 120000);
+    return String(b && typeof b === 'object' ? (b.balance != null ? b.balance : b.value) : b);
+  }
+
+  /* The user's receiving address for a coin. */
+  async function address(coin) {
+    check(coin);
+    if (coin === 'QORT' && K.identity && K.identity.me) return K.identity.me.address;
+    var w = await B.request({ action: 'GET_USER_WALLET', coin: coin }, 120000);
+    return w && (w.address || w);
+  }
+
+  /* Send coins. amount is a decimal string or number; it is normalised to 8 decimals. memo: ARRR only.
+   * The user confirms in the UI. Resolves with the UI's result (transaction data). */
+  async function send(opts) {
+    check(opts.coin);
+    var units = U.toUnits(opts.amount);
+    if (units == null || units <= 0n) throw K.error('INVALID', 'Invalid amount');
+    if (!opts.recipient) throw K.error('INVALID', 'Missing recipient');
+    var payload = { action: 'SEND_COIN', coin: opts.coin, recipient: opts.recipient, amount: U.fromUnits(units) };
+    if (opts.fee != null) payload.fee = opts.fee;
+    /* Only Pirate Chain carries a memo (the Hub reads data.memo for ARRR alone; at most 512 bytes UTF-8). */
+    if (opts.memo != null && opts.memo !== '') {
+      if (opts.coin !== 'ARRR') throw K.error('INVALID', 'Only ARRR payments can carry a memo', { field: 'memo' });
+      if (new TextEncoder().encode(String(opts.memo)).length > 512) throw K.error('INVALID', 'Memo longer than 512 bytes', { field: 'memo' });
+      payload.memo = String(opts.memo);
+    }
+    var res = await B.request(payload);
+    K.emit('paid', { coin: opts.coin, recipient: opts.recipient, amount: payload.amount, result: res });
+    return res;
+  }
+
+  K.pay = { COINS: COINS, LIST: LIST, usable: usable, balance: balance, address: address, send: send };
+})(QKit);
+
+/* ---- social.js ---- */
+/* Groups, chat and navigation inside the Qortal UI. */
+(function (K) {
+  'use strict';
+  var U = K.util, B = K.bridge;
+
+  async function groupsOf(address) {
+    try {
+      var r = await B.api('/groups/member/' + U.enc(address));
+      return Array.isArray(r) ? r : [];
+    } catch (e) { return []; }
+  }
+
+  async function isMember(groupId, address) {
+    var addr = address || (K.identity && K.identity.me && K.identity.me.address);
+    if (!addr) return false;
+    var list = await groupsOf(addr);
+    return list.some(function (g) { return Number(g.groupId) === Number(groupId); });
+  }
+
+  function joinGroup(groupId) { return B.request({ action: 'JOIN_GROUP', groupId: Number(groupId) }); }
+
+  /* Send a chat message to a group (groupId) or a person (recipient: address or name). */
+  function sendChat(opts) {
+    var p = { action: 'SEND_CHAT_MESSAGE', message: String(opts.message) };
+    if (opts.groupId != null) p.groupId = Number(opts.groupId);
+    else if (opts.recipient) p.recipient = opts.recipient;
+    else throw K.error('INVALID', 'sendChat needs groupId or recipient');
+    return B.request(p);
+  }
+
+  /* ---- Q-Mail ----
+   * A private message to a registered name, in the format of Qortal's Q-Mail (MAIL_PRIVATE, encrypted for the
+   * recipient). Unlike SEND_CHAT_MESSAGE from a Q-App, which goes out as an unconfirmed transaction and does not
+   * reach Reticulum-based Q-Chat, a mail is an ordinary QDN publish and lands in the recipient's Q-Mail inbox.
+   * Needs a registered name on the sender's side. Format: github.com/Qortal/q-mail, src/utils/mailCompose.ts. */
+  function mailId(recipientName, recipientAddress, sendId) {
+    return '_mail_qortal_qmail_' + String(recipientName).slice(0, 20) + '_' + String(recipientAddress).slice(-6) + '_mail_' + sendId;
+  }
+  /* Plain text -> the Quill 1 HTML Q-Mail renders: one <p> per line, <p><br></p> for an empty line. */
+  function mailHtml(text) {
+    return String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(function (line) {
+      return line.trim() ? '<p>' + U.esc(line) + '</p>' : '<p><br></p>';
+    }).join('');
+  }
+  function sendId() {
+    var abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', out = '';
+    for (var i = 0; i < 12; i++) out += abc[Math.floor(Math.random() * abc.length)];
+    return out;
+  }
+  /* sendMail({ to: name, subject, text, from? }) – from defaults to the active name. One confirmation in the UI. */
+  async function sendMail(opts) {
+    opts = opts || {};
+    var me = K.identity && K.identity.me;
+    var from = opts.from || (me && me.name);
+    if (!from) throw K.error('NO_NAME', 'Q-Mail needs a registered name');
+    var info = await K.identity.nameInfo(opts.to);
+    if (!info || !info.owner) throw K.error('INVALID', 'unknown recipient ' + opts.to);
+    var key = await K.identity.publicKeyOf(info.owner);
+    if (!key) throw K.error('INVALID', 'recipient has no public key yet');
+    var recipient = info.name || opts.to;
+    var mail = {
+      subject: String(opts.subject || '').slice(0, 200), createdAt: Date.now(), version: 1, attachments: [],
+      textContentV2: opts.html || mailHtml(opts.text), generalData: { thread: [], threadV2: [] },
+      recipient: recipient, to: [recipient], cc: []
+    };
+    return B.request({ action: 'PUBLISH_QDN_RESOURCE', name: from, service: 'MAIL_PRIVATE', identifier: mailId(recipient, info.owner, sendId()),
+      data64: U.b64utf8(JSON.stringify(mail)), encrypt: true, publicKeys: [key] }, 120000);
+  }
+
+  /* qortal:// link to a resource, e.g. link('APP', 'NETFLIQS') or link('WEBSITE', 'Intro', null, 'docs'). */
+  function link(service, name, identifier, path) {
+    var l = 'qortal://' + service + '/' + name;
+    if (identifier) l += '/' + identifier;
+    if (path) l += '/' + String(path).replace(/^\/+/, '');
+    return l;
+  }
+
+  /* Open another app or site in a new tab of the UI. Outside a UI the caller should fall back to a normal link. */
+  function openTab(qortalLink) { return B.request({ action: 'OPEN_NEW_TAB', qortalLink: qortalLink }, 15000); }
+
+  /* Opens the UI's profile drawer for a name or address (newer UIs only). */
+  async function openUser(user) {
+    await B.need('OPEN_USER_LOOKUP');
+    return B.request({ action: 'OPEN_USER_LOOKUP', user: user }, 15000);
+  }
+
+  K.social = { groupsOf: groupsOf, isMember: isMember, joinGroup: joinGroup, sendChat: sendChat, sendMail: sendMail, mailId: mailId, mailHtml: mailHtml, link: link, openTab: openTab, openUser: openUser };
+})(QKit);
+
+/* ---- crypto.js ---- */
+/* Encryption through the UI's wallet. Keys never reach the app. Payloads are base64 strings. */
+(function (K) {
+  'use strict';
+  var U = K.util, B = K.bridge;
+
+  function to64(data) {
+    if (typeof data === 'string') return U.b64utf8(data);
+    if (data instanceof Uint8Array) return U.bytesToB64(data);
+    return U.b64utf8(JSON.stringify(data));
+  }
+
+  /* Encrypt for one or more recipients by public key (the sender can always decrypt too). */
+  function encryptFor(publicKeys, data) {
+    return B.request({ action: 'ENCRYPT_DATA', data64: to64(data), publicKeys: [].concat(publicKeys || []) });
+  }
+  /* Decrypt something encrypted for the current user. Returns base64; use K.util.utf8b64 for text. */
+  function decrypt(encryptedData, publicKey) {
+    var p = { action: 'DECRYPT_DATA', encryptedData: encryptedData };
+    if (publicKey) p.publicKey = publicKey;
+    return B.request(p);
+  }
+
+  /* Encrypt for all members of a group (isAdmins: only its admins). */
+  function encryptForGroup(groupId, data, isAdmins) {
+    var p = { action: 'ENCRYPT_QORTAL_GROUP_DATA', data64: to64(data), groupId: Number(groupId) };
+    if (isAdmins) p.isAdmins = true;
+    return B.request(p);
+  }
+  function decryptFromGroup(groupId, data64, isAdmins) {
+    var p = { action: 'DECRYPT_QORTAL_GROUP_DATA', data64: data64, groupId: Number(groupId) };
+    if (isAdmins) p.isAdmins = true;
+    return B.request(p);
+  }
+
+  K.crypto = { encryptFor: encryptFor, decrypt: decrypt, encryptForGroup: encryptForGroup, decryptFromGroup: decryptFromGroup };
+})(QKit);
+
+/* ---- i18n.js ---- */
+/* Translations. Language order: the user's own choice > the Qortal UI's language > the browser (off with
+ * configure({ browserLang: false })) > default.
+ * Markup: <span data-i18n="key"></span>, <input data-i18n-attr="placeholder:key;title:key2">. */
+(function (K) {
+  'use strict';
+  var U = K.util;
+  var dicts = {};
+  var lang = null;
+  var userChose = false;
+
+  function pick(candidate) {
+    if (!candidate) return null;
+    var c = String(candidate).toLowerCase();
+    var langs = K.config.langs || [];
+    if (langs.indexOf(c) >= 0) return c;
+    var short = c.split(/[-_]/)[0];
+    return langs.indexOf(short) >= 0 ? short : null;
+  }
+
+  var hostLang = null;
+
+  /* Language without the user's own choice: the Qortal UI's, then (unless browserLang: false) the browser's, then default. */
+  function automatic() {
+    var nav = K.config.browserLang !== false && typeof navigator !== 'undefined' ? navigator.language : null;
+    return pick(hostLang || K.bridge.ctx().lang) || pick(nav) || K.config.defaultLang;
+  }
+
+  function init(dictionaries) {
+    if (dictionaries) load(dictionaries);
+    var stored = U.store.get('lang', null);
+    userChose = !!pick(stored);
+    lang = pick(stored) || automatic();
+    apply();
+    return lang;
+  }
+
+  function applyAutomatic() {
+    var next = automatic();
+    if (next !== lang) { lang = next; apply(); K.emit('lang', lang); }
+    return lang;
+  }
+
+  /* Drop the user's own choice and follow the Qortal UI again. */
+  function follow() {
+    userChose = false;
+    U.store.remove('lang');
+    return applyAutomatic();
+  }
+
+  /* load({ en: { key: 'Text' }, de: { ... } }) — can be called repeatedly to add keys. */
+  function load(dictionaries) {
+    Object.keys(dictionaries).forEach(function (l) { dicts[l] = Object.assign(dicts[l] || {}, dictionaries[l]); });
+  }
+
+  /* t('greet', { name }) with "Hello {name}". Falls back to the default language, then to the key itself. */
+  function t(key, vars) {
+    var s = (dicts[lang] && dicts[lang][key]);
+    if (s == null) s = dicts[K.config.defaultLang] && dicts[K.config.defaultLang][key];
+    if (s == null) return key;
+    if (!vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+  }
+
+  function setLang(l, fromHost) {
+    var p = pick(l);
+    if (!p) return lang;
+    if (!fromHost) { userChose = true; U.store.set('lang', p); }
+    if (p === lang) return lang;
+    lang = p;
+    apply();
+    K.emit('lang', lang);
+    return lang;
+  }
+
+  function apply(root) {
+    if (typeof document === 'undefined') return;
+    var r = root || document;
+    if (!root && document.documentElement) document.documentElement.lang = lang || K.config.defaultLang;
+    r.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    r.querySelectorAll('[data-i18n-attr]').forEach(function (el) {
+      el.getAttribute('data-i18n-attr').split(';').forEach(function (pair) {
+        var i = pair.indexOf(':');
+        if (i > 0) el.setAttribute(pair.slice(0, i).trim(), t(pair.slice(i + 1).trim()));
+      });
+    });
+  }
+
+  /* Follow the UI's language unless the user picked one inside the app. */
+  K.on('host:LANGUAGE_CHANGED', function (d) {
+    if (!d || !d.language) return;
+    hostLang = d.language;
+    if (!userChose) applyAutomatic();   // an unsupported UI language falls back like at start
+  });
+
+  K.i18n = { init: init, load: load, t: t, setLang: setLang, follow: follow, apply: apply,
+    get lang() { return lang; }, get following() { return !userChose; } };
+  K.t = t;
+})(QKit);
+
+/* ---- theme.js ---- */
+/* Light/dark. Order: the user's own choice > the Qortal UI's theme > the system. Sets <html data-theme="dark|light">;
+ * the app's CSS decides what that looks like. */
+(function (K) {
+  'use strict';
+  var U = K.util;
+  var theme = 'dark';
+  var userChose = false;
+
+  function norm(v) { return v === 'light' || v === 'dark' ? v : null; }
+
+  function system() {
+    try { return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
+    catch (e) { return 'dark'; }
+  }
+
+  function apply() {
+    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  function init() {
+    var stored = norm(U.store.get('theme', null));
+    userChose = !!stored;
+    theme = stored || norm(K.bridge.ctx().theme) || system();
+    apply();
+    return theme;
+  }
+
+  function set(v, fromHost) {
+    var n = norm(v);
+    if (!n || n === theme) return theme;
+    theme = n;
+    if (!fromHost) { userChose = true; U.store.set('theme', n); }
+    apply();
+    K.emit('theme', theme);
+    return theme;
+  }
+
+  function toggle() { return set(theme === 'dark' ? 'light' : 'dark'); }
+
+  K.on('host:THEME_CHANGED', function (d) { if (!userChose && d) set(d.theme, true); });
+
+  K.theme = { init: init, set: set, toggle: toggle, get current() { return theme; } };
+})(QKit);
+
+/* ---- ui.js ---- */
+/* The few UI pieces every app needs. Deliberately unstyled beyond layout: colours come from CSS variables
+ * (--qk-toast-bg, --qk-toast-fg, --qk-toast-ok, --qk-toast-err, --qk-toast-radius) so each app keeps its own look. */
+(function (K) {
+  'use strict';
+  var box = null;
+
+  var CSS = '.qk-toasts{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);' +
+    'display:flex;flex-direction:column;gap:8px;z-index:2147483000;pointer-events:none;max-width:min(92vw,520px)}' +
+    '.qk-toast{pointer-events:auto;padding:10px 14px;border-radius:var(--qk-toast-radius,10px);font:inherit;line-height:1.35;' +
+    'background:var(--qk-toast-bg,#1d1f24);color:var(--qk-toast-fg,#fff);box-shadow:0 6px 24px rgba(0,0,0,.28);' +
+    'border-left:4px solid transparent;opacity:0;transform:translateY(8px);transition:opacity .18s,transform .18s}' +
+    '.qk-toast.qk-in{opacity:1;transform:none}' +
+    '.qk-toast.qk-ok{border-left-color:var(--qk-toast-ok,#3ecf8e)}.qk-toast.qk-err{border-left-color:var(--qk-toast-err,#ff6b6b)}' +
+    '@media (prefers-reduced-motion:reduce){.qk-toast{transition:none}}';
+
+  function ensure() {
+    if (box || typeof document === 'undefined') return box;
+    var st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.appendChild(st);
+    box = document.createElement('div');
+    box.className = 'qk-toasts';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    document.body.appendChild(box);
+    return box;
+  }
+
+  /* toast('Saved', { type: 'ok' | 'err' | 'info', ms: 3500 }). Text only — never HTML. */
+  function toast(message, opts) {
+    opts = opts || {};
+    var b = ensure();
+    if (!b) return;
+    var el = document.createElement('div');
+    el.className = 'qk-toast' + (opts.type === 'ok' ? ' qk-ok' : opts.type === 'err' ? ' qk-err' : '');
+    el.textContent = String(message);
+    b.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('qk-in'); });
+    var ms = opts.ms || (opts.type === 'err' ? 6000 : 3500);
+    setTimeout(function () {
+      el.classList.remove('qk-in');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+    }, ms);
+  }
+
+  /* Disable a button while its action runs, so a second click cannot publish or pay twice. */
+  async function busy(button, fn) {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    try { return await fn(); }
+    finally { button.disabled = false; button.removeAttribute('aria-busy'); }
+  }
+
+  /* Maps an error to an i18n key the app can translate: 'err.DECLINED', 'err.TIMEOUT', ... Falls back to the message. */
+  function errorText(err) {
+    var code = (err && err.code) || 'ERROR';
+    var key = 'err.' + code;
+    var txt = K.i18n ? K.i18n.t(key) : key;
+    return txt !== key ? txt : (err && err.message) || code;
+  }
+
+  K.ui = { toast: toast, busy: busy, errorText: errorText };
+})(QKit);
+
+/* ---- next.js ---- */
+/* Newer UI capabilities ("open doors"). Everything here is capability-gated: each call first checks SHOW_ACTIONS
+ * and throws UNSUPPORTED on UIs that do not offer it, so an app can show a fallback instead of hanging.
+ * Signatures follow the Qortal-Hub source (see REFERENZ.md); where the Hub's contract is still moving
+ * (private channels, MoQ, screen capture) only a gated pass-through is offered rather than an invented wrapper. */
+(function (K) {
+  'use strict';
+  var B = K.bridge;
+
+  async function gated(action, payload, timeout) {
+    await B.need(action);
+    return B.request(Object.assign({ action: action }, payload || {}), timeout);
+  }
+
+  /* ---- notifications: the UI notifies the user when a matching QDN resource is published ---- */
+  var notify = {
+    hasPermission: function () { return gated('NOTIFICATION_HAS_PERMISSION', null, 15000); },
+    /* Shows the permission dialog. Must be granted before subscribe(). */
+    requestPermission: function () { return gated('NOTIFICATION_PERMISSION'); },
+    /* items: [{ id, link, filters, message: { en, de, ... }, image }]
+     * filters use QDN search keys: service, identifier, prefix, names, query, title, description, keywords,
+     * defaultResource, followedOnly, excludeBlocked, after, before, mode. message.en is mandatory. */
+    subscribe: function (items) {
+      var notifications = [].concat(items || []).map(function (it) {
+        if (!it || !it.id || !it.link || !it.filters || !it.message || !it.message.en) {
+          throw K.error('INVALID', 'Notification needs id, link, filters and message.en');
+        }
+        var n = { notificationId: String(it.id), link: it.link, filters: it.filters, message: it.message };
+        if (it.image) n.image = it.image;
+        return n;
+      });
+      return gated('NOTIFICATION_ADD', { notifications: notifications });
+    },
+    /* Without ids: removes all subscriptions of this app. */
+    unsubscribe: function (ids) { return gated('NOTIFICATION_REMOVE', ids && ids.length ? { notificationIds: ids } : {}); },
+    list: function () { return gated('NOTIFICATION_GET', null, 15000); },
+    markSeen: function (ids) { return gated('NOTIFICATION_MARK_SEEN', { notificationIds: [].concat(ids || []) }, 15000); }
+  };
+
+  /* ---- saving files to disk ---- */
+  var CHUNK = 256 * 1024;
+  /* Saves a Blob. Uses the streaming API when the UI has it (constant memory, desktop only),
+   * otherwise the classic SAVE_FILE. Resolves with { streamed: boolean }. */
+  async function saveFile(blob, filename) {
+    await B.capabilities();
+    if (B.supports('FILE_SAVE_OPEN')) {
+      var opened = await B.request({ action: 'FILE_SAVE_OPEN', filename: filename, size: blob.size }, 330000);
+      var saveId = opened && opened.saveId;
+      if (!saveId) throw K.error('ERROR', 'FILE_SAVE_OPEN returned no saveId');
+      try {
+        for (var offset = 0; offset < blob.size; offset += CHUNK) {
+          var data = new Uint8Array(await blob.slice(offset, offset + CHUNK).arrayBuffer());
+          await B.request({ action: 'FILE_SAVE_WRITE', saveId: saveId, offset: offset, data: data }, 60000); // never pipeline writes
+        }
+        await B.request({ action: 'FILE_SAVE_FINISH', saveId: saveId }, 60000);
+        return { streamed: true };
+      } catch (e) {
+        try { await B.request({ action: 'FILE_SAVE_ABORT', saveId: saveId }, 15000); } catch (x) { /* already gone */ }
+        throw e;
+      }
+    }
+    var legacy = { action: 'SAVE_FILE', blob: blob, filename: filename };
+    if (blob.type) legacy.mimeType = blob.type;
+    await B.request(legacy);
+    return { streamed: false };
+  }
+
+  /* ---- Reticulum: talk to an app backend without any HTTP host (desktop only) ----
+   * Incoming data arrives as events: K.on('host:RNS_MESSAGE', fn), K.on('host:RNS_CONNECTION_STATE', fn). */
+  var rns = {
+    request: function (destination, path, payload, opts) {
+      var requestId = (opts && opts.requestId) || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : K.util.randomId(24));
+      return gated('RNS_REQUEST', Object.assign({ destination: destination, path: path, payload: payload, requestId: requestId }, opts || {}));
+    },
+    connect: function (destination) { return gated('RNS_CONNECT', { destination: destination }); },
+    send: function (connectionId, payload) { return gated('RNS_SEND', { connectionId: connectionId, payload: payload }); },
+    close: function (connectionId) { return gated('RNS_CLOSE', { connectionId: connectionId }, 15000); }
+  };
+
+  /* ---- session permissions: one dialog instead of one per action, for this tab's session ---- */
+  function sessionPermissions(permissions) { return gated('SESSION_PERMISSIONS', { permissions: [].concat(permissions || []) }); }
+
+  /* Gated pass-through for anything else in K.ACTIONS.recent (PRIVATE_CHANNEL_*, MOQ_*, SCREEN_CAPTURE_SELECT,
+   * SIGN_QAPP_IDENTITY). Call an action without parameters once: the UI's answer names the mandatory fields. */
+  function call(action, payload, timeout) { return gated(action, payload, timeout); }
+
+  K.next = { notify: notify, saveFile: saveFile, rns: rns, sessionPermissions: sessionPermissions, call: call };
+})(QKit);
+
+/* ---- qr.js ---- */
+/* QR code encoder without dependencies (Q-Apps may not load scripts from a CDN). Byte mode, UTF-8, versions 1–40,
+ * all four error correction levels, automatic mask choice by the penalty rules of ISO/IEC 18004.
+ * Follows the structure of Project Nayuki's reference implementation (MIT) and is checked against it bit for bit
+ * (kit/test/qr-crosscheck.py). Output as SVG string or onto a canvas. */
+(function (K) {
+  'use strict';
+
+  var ECL = { L: 0, M: 1, Q: 2, H: 3 };
+  var ECL_FORMAT = [1, 0, 3, 2];          // format bits for L, M, Q, H
+  var ECL_NAMES = ['L', 'M', 'Q', 'H'];
+
+  /* Per version (index 1–40) and level: error correction codewords per block, number of blocks. */
+  var ECC_PER_BLOCK = [
+    [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+    [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+  ];
+  var NUM_BLOCKS = [
+    [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+    [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+    [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]
+  ];
+
+  function bit(x, i) { return ((x >>> i) & 1) !== 0; }
+
+  function rawDataModules(ver) {
+    var r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      var n = Math.floor(ver / 7) + 2;
+      r -= (25 * n - 10) * n - 55;
+      if (ver >= 7) r -= 36;
+    }
+    return r;
+  }
+  function dataCodewords(ver, ecl) {
+    return Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLOCK[ecl][ver] * NUM_BLOCKS[ecl][ver];
+  }
+  /* Bits a byte-mode segment of n bytes needs at this version. */
+  function segmentBits(ver, n) { return 4 + (ver < 10 ? 8 : 16) + n * 8; }
+
+  /* Largest number of bytes that fit — for UIs that want to warn before encoding. */
+  function capacity(ver, ecc) {
+    var e = ECL[ecc || 'M'];
+    var bits = dataCodewords(ver, e) * 8 - 4 - (ver < 10 ? 8 : 16);
+    return Math.max(0, Math.floor(bits / 8));
+  }
+
+  /* ---- Reed–Solomon over GF(2^8), polynomial 0x11D ---- */
+  function gfMul(x, y) {
+    var z = 0;
+    for (var i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11D);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z;
+  }
+  function rsDivisor(degree) {
+    var r = [];
+    for (var i = 0; i < degree - 1; i++) r.push(0);
+    r.push(1);
+    var root = 1;
+    for (var k = 0; k < degree; k++) {
+      for (var j = 0; j < r.length; j++) {
+        r[j] = gfMul(r[j], root);
+        if (j + 1 < r.length) r[j] ^= r[j + 1];
+      }
+      root = gfMul(root, 0x02);
+    }
+    return r;
+  }
+  function rsRemainder(data, divisor) {
+    var r = divisor.map(function () { return 0; });
+    for (var i = 0; i < data.length; i++) {
+      var factor = data[i] ^ r.shift();
+      r.push(0);
+      for (var j = 0; j < divisor.length; j++) r[j] ^= gfMul(divisor[j], factor);
+    }
+    return r;
+  }
+
+  function alignmentPositions(ver) {
+    if (ver === 1) return [];
+    var size = ver * 4 + 17;
+    var n = Math.floor(ver / 7) + 2;
+    var step = Math.floor((ver * 8 + n * 3 + 5) / (n * 4 - 4)) * 2;
+    var r = [6];
+    for (var pos = size - 7; r.length < n; pos -= step) r.splice(1, 0, pos);
+    return r;
+  }
+
+  function toBytes(data) {
+    /* isView instead of instanceof: byte arrays from another realm (iframe, worker, vm) must count too */
+    if (data != null && typeof data === 'object' && (ArrayBuffer.isView(data) || Array.isArray(data))) {
+      return data instanceof Uint8Array ? data : Uint8Array.from(data);
+    }
+    return new TextEncoder().encode(String(data));
+  }
+
+  /* encode(text | bytes, { ecc: 'L'|'M'|'Q'|'H' (default 'M'), boost: true, minVersion: 1, maxVersion: 40, mask: -1 })
+   * → { version, size, ecc, mask, isDark(x, y), modules: Uint8Array(size*size) row by row, 1 = dark } */
+  function encode(data, opts) {
+    opts = opts || {};
+    var bytes = toBytes(data);
+    var eclName = String(opts.ecc || 'M').toUpperCase();
+    if (!(eclName in ECL)) throw K.error('INVALID', 'Unknown error correction level: ' + opts.ecc, { field: 'ecc' });
+    var ecl = ECL[eclName];
+    var minV = opts.minVersion == null ? 1 : opts.minVersion;
+    var maxV = opts.maxVersion == null ? 40 : opts.maxVersion;
+    var mask = opts.mask == null ? -1 : opts.mask;
+    if (!(minV >= 1 && minV <= maxV && maxV <= 40) || mask < -1 || mask > 7 || mask !== Math.floor(mask)) {
+      throw K.error('INVALID', 'Invalid QR options', { field: 'options' });
+    }
+
+    var ver, used;
+    for (ver = minV; ; ver++) {
+      used = segmentBits(ver, bytes.length);
+      var fitsCount = ver < 10 ? bytes.length < 256 : bytes.length < 65536;
+      if (fitsCount && used <= dataCodewords(ver, ecl) * 8) break;
+      if (ver >= maxV) throw K.error('INVALID', 'Data too long for a QR code (' + bytes.length + ' bytes)', { field: 'data' });
+    }
+    if (opts.boost !== false) {
+      for (var e = ecl + 1; e <= ECL.H; e++) if (used <= dataCodewords(ver, e) * 8) ecl = e;
+    }
+
+    /* Bit stream: mode 0100, count, bytes, terminator, byte padding, 0xEC/0x11 padding */
+    var bits = [];
+    function put(val, len) { for (var i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4);
+    put(bytes.length, ver < 10 ? 8 : 16);
+    for (var b = 0; b < bytes.length; b++) put(bytes[b], 8);
+    var capBits = dataCodewords(ver, ecl) * 8;
+    put(0, Math.min(4, capBits - bits.length));
+    put(0, (8 - bits.length % 8) % 8);
+    for (var pad = 0xEC; bits.length < capBits; pad ^= 0xEC ^ 0x11) put(pad, 8);
+    var dataCw = [];
+    for (var c = 0; c < bits.length; c += 8) {
+      var v = 0;
+      for (var k = 0; k < 8; k++) v = (v << 1) | bits[c + k];
+      dataCw.push(v);
+    }
+
+    /* Error correction blocks and interleaving */
+    var numBlocks = NUM_BLOCKS[ecl][ver], eccLen = ECC_PER_BLOCK[ecl][ver];
+    var rawCw = Math.floor(rawDataModules(ver) / 8);
+    var numShort = numBlocks - rawCw % numBlocks;
+    var shortLen = Math.floor(rawCw / numBlocks);
+    var divisor = rsDivisor(eccLen);
+    var blocks = [];
+    for (var i = 0, pos = 0; i < numBlocks; i++) {
+      var dat = dataCw.slice(pos, pos + shortLen - eccLen + (i < numShort ? 0 : 1));
+      pos += dat.length;
+      var ecc = rsRemainder(dat, divisor);
+      if (i < numShort) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
+    var all = [];
+    for (var col = 0; col < blocks[0].length; col++) {
+      for (var j = 0; j < blocks.length; j++) {
+        if (col !== shortLen - eccLen || j >= numShort) all.push(blocks[j][col]);
+      }
+    }
+
+    /* Matrix */
+    var size = ver * 4 + 17;
+    var mod = new Uint8Array(size * size);
+    var fn = new Uint8Array(size * size);
+    function setF(x, y, dark) { mod[y * size + x] = dark ? 1 : 0; fn[y * size + x] = 1; }
+
+    for (var t = 0; t < size; t++) { setF(6, t, t % 2 === 0); setF(t, 6, t % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(function (p) {
+      for (var dy = -4; dy <= 4; dy++) {
+        for (var dx = -4; dx <= 4; dx++) {
+          var d = Math.max(Math.abs(dx), Math.abs(dy)), xx = p[0] + dx, yy = p[1] + dy;
+          if (xx >= 0 && xx < size && yy >= 0 && yy < size) setF(xx, yy, d !== 2 && d !== 4);
+        }
+      }
+    });
+    var al = alignmentPositions(ver), last = al.length - 1;
+    for (var ai = 0; ai < al.length; ai++) {
+      for (var aj = 0; aj < al.length; aj++) {
+        if ((ai === 0 && aj === 0) || (ai === 0 && aj === last) || (ai === last && aj === 0)) continue;
+        for (var ady = -2; ady <= 2; ady++) {
+          for (var adx = -2; adx <= 2; adx++) setF(al[ai] + adx, al[aj] + ady, Math.max(Math.abs(adx), Math.abs(ady)) !== 1);
+        }
+      }
+    }
+    function drawFormat(m) {
+      var data5 = (ECL_FORMAT[ecl] << 3) | m, rem = data5;
+      for (var q = 0; q < 10; q++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      var fb = ((data5 << 10) | rem) ^ 0x5412;
+      for (var a = 0; a <= 5; a++) setF(8, a, bit(fb, a));
+      setF(8, 7, bit(fb, 6));
+      setF(8, 8, bit(fb, 7));
+      setF(7, 8, bit(fb, 8));
+      for (var a2 = 9; a2 < 15; a2++) setF(14 - a2, 8, bit(fb, a2));
+      for (var a3 = 0; a3 < 8; a3++) setF(size - 1 - a3, 8, bit(fb, a3));
+      for (var a4 = 8; a4 < 15; a4++) setF(8, size - 15 + a4, bit(fb, a4));
+      setF(8, size - 8, true);
+    }
+    drawFormat(0);
+    if (ver >= 7) {
+      var rv = ver;
+      for (var q = 0; q < 12; q++) rv = (rv << 1) ^ ((rv >>> 11) * 0x1F25);
+      var vb = (ver << 12) | rv;
+      for (var vi = 0; vi < 18; vi++) {
+        var vbit = bit(vb, vi), va = size - 11 + vi % 3, vbb = Math.floor(vi / 3);
+        setF(va, vbb, vbit);
+        setF(vbb, va, vbit);
+      }
+    }
+
+    /* Codewords in the zigzag order */
+    var bi = 0, total = all.length * 8;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) {
+        for (var jj = 0; jj < 2; jj++) {
+          var x = right - jj;
+          var up = ((right + 1) & 2) === 0;
+          var y = up ? size - 1 - vert : vert;
+          if (!fn[y * size + x] && bi < total) {
+            mod[y * size + x] = bit(all[bi >>> 3], 7 - (bi & 7)) ? 1 : 0;
+            bi++;
+          }
+        }
+      }
+    }
+
+    function applyMask(m) {
+      for (var yy = 0; yy < size; yy++) {
+        for (var xx = 0; xx < size; xx++) {
+          var inv;
+          switch (m) {
+            case 0: inv = (xx + yy) % 2 === 0; break;
+            case 1: inv = yy % 2 === 0; break;
+            case 2: inv = xx % 3 === 0; break;
+            case 3: inv = (xx + yy) % 3 === 0; break;
+            case 4: inv = (Math.floor(xx / 3) + Math.floor(yy / 2)) % 2 === 0; break;
+            case 5: inv = (xx * yy) % 2 + (xx * yy) % 3 === 0; break;
+            case 6: inv = ((xx * yy) % 2 + (xx * yy) % 3) % 2 === 0; break;
+            default: inv = ((xx + yy) % 2 + (xx * yy) % 3) % 2 === 0;
+          }
+          var idx = yy * size + xx;
+          if (inv && !fn[idx]) mod[idx] ^= 1;
+        }
+      }
+    }
+
+    function addHistory(len, h) {
+      if (h[0] === 0) len += size;
+      h.pop();
+      h.unshift(len);
+    }
+    function countPatterns(h) {
+      var n = h[1];
+      var core = n > 0 && h[2] === n && h[3] === n * 3 && h[4] === n && h[5] === n;
+      return (core && h[0] >= n * 4 && h[6] >= n ? 1 : 0) + (core && h[6] >= n * 4 && h[0] >= n ? 1 : 0);
+    }
+    function terminate(color, len, h) {
+      if (color) { addHistory(len, h); len = 0; }
+      len += size;
+      addHistory(len, h);
+      return countPatterns(h);
+    }
+    function penalty() {
+      var p = 0, line, color, run, hist, dark = 0;
+      for (line = 0; line < 2; line++) {
+        for (var a = 0; a < size; a++) {
+          color = 0; run = 0; hist = [0, 0, 0, 0, 0, 0, 0];
+          for (var bb = 0; bb < size; bb++) {
+            var m = line === 0 ? mod[a * size + bb] : mod[bb * size + a];
+            if (m === color) {
+              run++;
+              if (run === 5) p += 3;
+              else if (run > 5) p++;
+            } else {
+              addHistory(run, hist);
+              if (!color) p += countPatterns(hist) * 40;
+              color = m;
+              run = 1;
+            }
+          }
+          p += terminate(color, run, hist) * 40;
+        }
+      }
+      for (var y2 = 0; y2 < size - 1; y2++) {
+        for (var x2 = 0; x2 < size - 1; x2++) {
+          var cc = mod[y2 * size + x2];
+          if (cc === mod[y2 * size + x2 + 1] && cc === mod[(y2 + 1) * size + x2] && cc === mod[(y2 + 1) * size + x2 + 1]) p += 3;
+        }
+      }
+      for (var z = 0; z < mod.length; z++) dark += mod[z];
+      var tot = size * size;
+      p += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10;
+      return p;
+    }
+
+    if (mask === -1) {
+      var best = Infinity;
+      for (var mm = 0; mm < 8; mm++) {
+        applyMask(mm);
+        drawFormat(mm);
+        var pen = penalty();
+        if (pen < best) { best = pen; mask = mm; }
+        applyMask(mm);
+      }
+    }
+    applyMask(mask);
+    drawFormat(mask);
+
+    return {
+      version: ver, size: size, ecc: ECL_NAMES[ecl], mask: mask, modules: mod,
+      isDark: function (x, y) { return x >= 0 && y >= 0 && x < size && y < size && mod[y * size + x] === 1; }
+    };
+  }
+
+  function codeOf(input, opts) { return input && input.modules && input.size ? input : encode(input, opts); }
+
+  /* SVG markup. opts: everything encode() takes, plus border (quiet zone in modules, default 4 — scanners need it),
+   * dark, light (colours; light: null for transparent), size (pixel width/height attribute), title (accessible name). */
+  function svg(input, opts) {
+    opts = opts || {};
+    var q = codeOf(input, opts);
+    var border = opts.border == null ? 4 : opts.border;
+    var dim = q.size + border * 2;
+    var d = [];
+    for (var y = 0; y < q.size; y++) {
+      for (var x = 0; x < q.size; x++) if (q.modules[y * q.size + x]) d.push('M' + (x + border) + ',' + (y + border) + 'h1v1h-1z');
+    }
+    var esc = K.util ? K.util.esc : function (s) { return String(s).replace(/[&<>"']/g, ''); };
+    var px = opts.size ? ' width="' + Number(opts.size) + '" height="' + Number(opts.size) + '"' : '';
+    var light = opts.light === undefined ? '#ffffff' : opts.light;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + dim + ' ' + dim + '"' + px +
+      ' shape-rendering="crispEdges" role="img"' + (opts.title ? ' aria-label="' + esc(opts.title) + '"' : '') + '>' +
+      (opts.title ? '<title>' + esc(opts.title) + '</title>' : '') +
+      (light ? '<rect width="100%" height="100%" fill="' + esc(light) + '"/>' : '') +
+      '<path d="' + d.join('') + '" fill="' + esc(opts.dark || '#000000') + '"/></svg>';
+  }
+
+  /* Draw onto a canvas (whole pixels per module, so phone cameras get sharp edges). Returns the canvas.
+   * opts: as svg(), plus scale (pixels per module, default 8). */
+  function toCanvas(canvas, input, opts) {
+    opts = opts || {};
+    var q = codeOf(input, opts);
+    var border = opts.border == null ? 4 : opts.border;
+    var scale = Math.max(1, Math.floor(opts.scale || 8));
+    var dim = (q.size + border * 2) * scale;
+    canvas.width = dim;
+    canvas.height = dim;
+    var ctx = canvas.getContext('2d');
+    var light = opts.light === undefined ? '#ffffff' : opts.light;
+    if (light) { ctx.fillStyle = light; ctx.fillRect(0, 0, dim, dim); } else ctx.clearRect(0, 0, dim, dim);
+    ctx.fillStyle = opts.dark || '#000000';
+    for (var y = 0; y < q.size; y++) {
+      for (var x = 0; x < q.size; x++) if (q.modules[y * q.size + x]) ctx.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+    }
+    return canvas;
+  }
+
+  K.qr = { encode: encode, svg: svg, toCanvas: toCanvas, capacity: capacity };
+})(QKit);
+
+/* ---- payreq.js ---- */
+/* Payment requests for the coins of the Qortal wallet: a QR code (or NFC tag) that opens the payer's wallet with
+ * address, amount and – for Pirate Chain – an on-chain memo already filled in, so a payment can be matched to an
+ * article or receipt.
+ *
+ * URI formats are taken from the wallets themselves (checked 29.11.2026):
+ *   BTC  bitcoin:   LTC litecoin:   DOGE dogecoin:   DGB digibyte:   RVN raven:     (BIP 21: amount, label, message)
+ *   ARRR pirate:<zs1…|pirate1…>?amount=…&memo=…  (Stashi wallet and PirateWallet-Lite; memo is percent-encoded
+ *        UTF-8 text, at most 512 bytes – not base64 as in Zcash's ZIP 321)
+ *   QORT has no wallet URI scheme; the QR code holds the bare address and amount/memo cannot be prefilled.
+ * Only Pirate Chain carries the memo on chain. For the others use tagAmount(): a unique amount identifies the
+ * payment instead. */
+(function (K) {
+  'use strict';
+  var U = K.util;
+
+  var SPEC = {
+    QORT: { scheme: null, memo: false, b58: [58] },
+    BTC: { scheme: 'bitcoin', memo: false, b58: [0, 5], hrp: 'bc' },
+    LTC: { scheme: 'litecoin', memo: false, b58: [48, 50, 5], hrp: 'ltc' },
+    DOGE: { scheme: 'dogecoin', memo: false, b58: [30, 22] },
+    DGB: { scheme: 'digibyte', memo: false, b58: [30, 63, 5], hrp: 'dgb' },
+    RVN: { scheme: 'raven', memo: false, b58: [60, 122] },
+    ARRR: { scheme: 'pirate', memo: true, shielded: ['zs', 'pirate'] }
+  };
+  var MEMO_MAX = 512;
+  var LABEL_MAX = 200;
+  var COIN_LIST = ['QORT', 'BTC', 'LTC', 'DOGE', 'DGB', 'RVN', 'ARRR'];
+
+  function coinOf(c) {
+    var k = String(c || '').toUpperCase();
+    if (!SPEC[k]) throw K.error('INVALID', 'Unknown coin: ' + c, { field: 'coin' });
+    return k;
+  }
+
+  /* ---------- SHA-256 (synchronous; crypto.subtle is async and missing outside secure contexts) ---------- */
+  var SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+    0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+    0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+    0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  function sha256(msg) {
+    var len = msg.length;
+    var total = ((len + 9 + 63) >> 6) << 6;
+    var buf = new Uint8Array(total);
+    buf.set(msg);
+    buf[len] = 0x80;
+    var bitsHi = Math.floor(len / 0x20000000), bitsLo = (len << 3) >>> 0;
+    buf[total - 8] = bitsHi >>> 24; buf[total - 7] = bitsHi >>> 16; buf[total - 6] = bitsHi >>> 8; buf[total - 5] = bitsHi;
+    buf[total - 4] = bitsLo >>> 24; buf[total - 3] = bitsLo >>> 16; buf[total - 2] = bitsLo >>> 8; buf[total - 1] = bitsLo;
+    var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var w = new Array(64);
+    for (var off = 0; off < total; off += 64) {
+      for (var i = 0; i < 16; i++) {
+        var o = off + i * 4;
+        w[i] = ((buf[o] << 24) | (buf[o + 1] << 16) | (buf[o + 2] << 8) | buf[o + 3]) >>> 0;
+      }
+      for (i = 16; i < 64; i++) {
+        var x = w[i - 15], y = w[i - 2];
+        var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+        var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (hh + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        var mj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + mj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+      h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    }
+    var out = new Uint8Array(32);
+    for (i = 0; i < 8; i++) { out[i * 4] = h[i] >>> 24; out[i * 4 + 1] = h[i] >>> 16; out[i * 4 + 2] = h[i] >>> 8; out[i * 4 + 3] = h[i]; }
+    return out;
+  }
+
+  /* ---------- Base58Check ---------- */
+  var B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  /* Exact decode: the number part plus one zero byte per leading '1'. */
+  function b58check(s) {
+    if (!/^[1-9A-HJ-NP-Za-km-z]+$/.test(s)) return null;
+    var zeros = 0;
+    while (zeros < s.length && s[zeros] === '1') zeros++;
+    var num = [];
+    for (var i = zeros; i < s.length; i++) {
+      var carry = B58.indexOf(s[i]);
+      for (var j = 0; j < num.length; j++) {
+        carry += num[j] * 58;
+        num[j] = carry & 0xff;
+        carry >>= 8;
+      }
+      while (carry > 0) { num.push(carry & 0xff); carry >>= 8; }
+    }
+    var out = new Uint8Array(zeros + num.length);
+    for (var k = 0; k < num.length; k++) out[zeros + k] = num[num.length - 1 - k];
+    if (out.length < 5) return null;
+    var body = out.subarray(0, out.length - 4);
+    var sum = sha256(sha256(body));
+    for (var c = 0; c < 4; c++) if (sum[c] !== out[out.length - 4 + c]) return { bad: true };
+    return { version: body[0], payload: body.subarray(1), length: out.length };
+  }
+
+  /* ---------- Bech32 / Bech32m (BIP 173 / 350) ---------- */
+  var CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+  var GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  function polymod(values) {
+    var chk = 1;
+    for (var i = 0; i < values.length; i++) {
+      var top = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ values[i];
+      for (var j = 0; j < 5; j++) if ((top >>> j) & 1) chk ^= GEN[j];
+    }
+    return chk >>> 0;
+  }
+  function hrpExpand(hrp) {
+    var r = [];
+    for (var i = 0; i < hrp.length; i++) r.push(hrp.charCodeAt(i) >> 5);
+    r.push(0);
+    for (i = 0; i < hrp.length; i++) r.push(hrp.charCodeAt(i) & 31);
+    return r;
+  }
+  /* → { hrp, data (5-bit words without checksum), variant: 'bech32'|'bech32m' } or null */
+  function bech32decode(str, maxLen) {
+    if (str.length > (maxLen || 90)) return null;
+    var lower = str.toLowerCase(), upper = str.toUpperCase();
+    if (str !== lower && str !== upper) return null;
+    str = lower;
+    var pos = str.lastIndexOf('1');
+    if (pos < 1 || pos + 7 > str.length) return null;
+    var hrp = str.slice(0, pos);
+    for (var h = 0; h < hrp.length; h++) { var cc = hrp.charCodeAt(h); if (cc < 33 || cc > 126) return null; }
+    var data = [];
+    for (var i = pos + 1; i < str.length; i++) {
+      var d = CHARSET.indexOf(str[i]);
+      if (d < 0) return null;
+      data.push(d);
+    }
+    var pm = polymod(hrpExpand(hrp).concat(data));
+    var variant = pm === 1 ? 'bech32' : pm === 0x2bc830a3 ? 'bech32m' : null;
+    if (!variant) return null;
+    return { hrp: hrp, data: data.slice(0, -6), variant: variant };
+  }
+  function convertBits(data, from, to) {
+    var acc = 0, bits = 0, out = [], maxv = (1 << to) - 1;
+    for (var i = 0; i < data.length; i++) {
+      acc = (acc << from) | data[i];
+      bits += from;
+      while (bits >= to) { bits -= to; out.push((acc >> bits) & maxv); }
+    }
+    if (bits >= from || ((acc << (to - bits)) & maxv)) return null;   // no padding allowed on decode
+    return out;
+  }
+
+  /* validateAddress(coin, address) → { ok, coin, address, type, reason, warnings[] }
+   * Checks format, network and checksum, so a typo is caught before a QR code goes to print.
+   * reason: EMPTY | FORMAT | CHECKSUM | NETWORK | LENGTH */
+  function validateAddress(coin, address) {
+    coin = coinOf(coin);
+    var s = String(address == null ? '' : address).trim();
+    var res = { ok: false, coin: coin, address: s, type: null, reason: null, warnings: [] };
+    if (!s) { res.reason = 'EMPTY'; return res; }
+    var spec = SPEC[coin];
+
+    if (spec.shielded) {
+      var z = bech32decode(s, 200);
+      if (!z) { res.reason = /^(zs|pirate)1/i.test(s) ? 'CHECKSUM' : 'FORMAT'; return res; }
+      if (spec.shielded.indexOf(z.hrp) < 0) { res.reason = 'NETWORK'; return res; }
+      if (z.variant !== 'bech32') { res.reason = 'CHECKSUM'; return res; }
+      var raw = convertBits(z.data, 5, 8);
+      if (!raw || raw.length !== 43) { res.reason = 'LENGTH'; return res; }
+      res.ok = true;
+      res.address = s.toLowerCase();
+      res.type = z.hrp === 'zs' ? 'sapling' : 'ironwood';
+      /* Qortal Core 6.1.x accepts only zs1… (78 characters) for ARRR. */
+      if (res.type === 'ironwood') res.warnings.push('ARRR_IRONWOOD');
+      return res;
+    }
+
+    if (spec.hrp && s.toLowerCase().indexOf(spec.hrp + '1') === 0) {
+      var w = bech32decode(s, 90);
+      if (!w) { res.reason = 'CHECKSUM'; return res; }
+      if (w.hrp !== spec.hrp || !w.data.length) { res.reason = 'NETWORK'; return res; }
+      var ver = w.data[0];
+      var prog = convertBits(w.data.slice(1), 5, 8);
+      if (ver > 16 || !prog || prog.length < 2 || prog.length > 40) { res.reason = 'LENGTH'; return res; }
+      if (ver === 0 && prog.length !== 20 && prog.length !== 32) { res.reason = 'LENGTH'; return res; }
+      if ((ver === 0) !== (w.variant === 'bech32')) { res.reason = 'CHECKSUM'; return res; }
+      res.ok = true;
+      res.address = s.toLowerCase();
+      res.type = ver === 0 ? (prog.length === 20 ? 'p2wpkh' : 'p2wsh') : ver === 1 && prog.length === 32 ? 'p2tr' : 'segwit-v' + ver;
+      return res;
+    }
+
+    var b = b58check(s);
+    if (!b) { res.reason = 'FORMAT'; return res; }
+    if (b.bad) { res.reason = 'CHECKSUM'; return res; }
+    if (b.length !== 25) { res.reason = 'LENGTH'; return res; }
+    if (spec.b58.indexOf(b.version) < 0) { res.reason = 'NETWORK'; return res; }
+    res.ok = true;
+    res.type = coin === 'QORT' ? 'qortal' : b.version === spec.b58[0] ? 'p2pkh' : 'p2sh';
+    return res;
+  }
+
+  /* Which coins an address could belong to (DOGE and DGB share the "D" prefix). */
+  function detect(address) {
+    return COIN_LIST.filter(function (c) { return validateAddress(c, address).ok; });
+  }
+
+  function memoBytes(s) { return new TextEncoder().encode(String(s == null ? '' : s)).length; }
+
+  /* Amount → canonical decimal (no exponent, no trailing zeros, '.' separator). Accepts strings, numbers and "1,5".
+   * Rejects more than 8 decimals instead of rounding silently – a price must not change on its way into a QR code. */
+  function normAmount(v) {
+    if (v == null || v === '') return null;
+    var s = typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(8) : '') : String(v).trim();
+    if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(s)) throw K.error('INVALID', 'Invalid amount: ' + v, { field: 'amount' });
+    var frac = s.split('.')[1] || '';
+    if (frac.replace(/0+$/, '').length > 8) throw K.error('INVALID', 'More than 8 decimals: ' + v, { field: 'amount' });
+    var units = U.toUnits(s);
+    if (units <= 0n) throw K.error('INVALID', 'Amount must be greater than zero', { field: 'amount' });
+    return U.formatAmount(units);
+  }
+
+  function cleanText(v, max, field) {
+    if (v == null || v === '') return '';
+    var s = String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (max && memoBytes(s) > max) throw K.error('INVALID', field + ' too long (' + memoBytes(s) + ' of ' + max + ' bytes)', { field: field });
+    return s;
+  }
+
+  /* build({ coin, address, amount?, memo?, label?, message? }) → request
+   *   { coin, address, amount, memo, label, message, uri, prefill: { amount, memo }, warnings[] }
+   * memo: ARRR → sent on chain (≤ 512 bytes UTF-8). Other coins have no memo; it is put into the BIP 21 message,
+   *   which the payer's wallet shows but which never reaches the recipient (warning MEMO_NOT_ON_CHAIN).
+   * QORT: uri is the bare address (warning NO_PREFILL when amount or memo were given).
+   * Throws INVALID with .field = coin | address | amount | memo | label | message. */
+  function build(o) {
+    o = o || {};
+    var coin = coinOf(o.coin);
+    var spec = SPEC[coin];
+    var v = validateAddress(coin, o.address);
+    if (!v.ok) throw K.error('INVALID', 'Invalid ' + coin + ' address (' + v.reason + ')', { field: 'address', reason: v.reason });
+    var amount = normAmount(o.amount);
+    var warnings = v.warnings.slice();
+    var memo = cleanText(o.memo, spec.memo ? MEMO_MAX : LABEL_MAX, 'memo');
+    var label = cleanText(o.label, LABEL_MAX, 'label');
+    var message = cleanText(o.message, LABEL_MAX, 'message');
+    var uri, prefill = { amount: false, memo: false };
+
+    if (coin === 'QORT') {
+      uri = v.address;
+      if (amount || memo) warnings.push('NO_PREFILL');
+      label = ''; message = '';
+    } else if (coin === 'ARRR') {
+      var q = [];
+      if (amount) { q.push('amount=' + amount); prefill.amount = true; }
+      if (memo) { q.push('memo=' + encodeURIComponent(memo)); prefill.memo = true; }
+      uri = 'pirate:' + v.address + (q.length ? '?' + q.join('&') : '');
+      label = ''; message = '';
+    } else {
+      if (memo) {
+        warnings.push('MEMO_NOT_ON_CHAIN');
+        message = message ? message + ' · ' + memo : memo;
+        memo = '';
+      }
+      var p = [];
+      if (amount) { p.push('amount=' + amount); prefill.amount = true; }
+      if (label) p.push('label=' + encodeURIComponent(label));
+      if (message) p.push('message=' + encodeURIComponent(message));
+      uri = spec.scheme + ':' + v.address + (p.length ? '?' + p.join('&') : '');
+    }
+    var size = qrSize(uri);
+    if (!size) warnings.push('QR_TOO_LONG');
+    else if (size.version > DENSE_VERSION) warnings.push('QR_DENSE');
+    return { coin: coin, address: v.address, amount: amount, memo: memo, label: label, message: message, uri: uri, prefill: prefill, warnings: warnings };
+  }
+
+  /* Phones read printed codes up to about version 15 (77×77 modules) reliably; beyond that the memo should be
+   * shortened. qrSize(uri, ecc) → { version, modules, ecc } at level M (falling back to L), or null if it cannot fit. */
+  var DENSE_VERSION = 15;
+  function qrSize(uri, ecc) {
+    var bytes = memoBytes(uri);
+    var levels = ecc ? [ecc] : ['M', 'L'];
+    for (var i = 0; i < levels.length; i++) {
+      for (var v = 1; v <= 40; v++) {
+        if (bytes <= K.qr.capacity(v, levels[i])) return { version: v, modules: v * 4 + 17, ecc: levels[i] };
+      }
+    }
+    return null;
+  }
+
+  function decodeComponent(s) {
+    try { return decodeURIComponent(s.replace(/\+/g, '%20')); } catch (e) { return null; }
+  }
+
+  /* parse(text) → { coin, address, amount, memo, label, message, params } or null.
+   * Reads every scheme above (case-insensitive, with or without "//"), ARRR's alternative keys amt/msg/message,
+   * BIP 21 req-* parameters (unknown required parameters make the request invalid, as the BIP demands),
+   * and a bare address. The address is validated; the amount must be a valid decimal. */
+  function parse(text) {
+    var s = String(text == null ? '' : text).trim();
+    if (!s) return null;
+    var m = /^([a-z][a-z0-9+.-]*):(?:\/\/)?([^?#]*)(?:\?([^#]*))?/i.exec(s);
+    var coin = null, addr, query = '';
+    if (m && !/^(zs|pirate)1/i.test(s)) {
+      var scheme = m[1].toLowerCase();
+      for (var c in SPEC) if (SPEC[c].scheme === scheme) coin = c;
+      if (!coin) return null;
+      addr = m[2].replace(/\/$/, '');
+      query = m[3] || '';
+    } else {
+      var guess = detect(s);
+      if (!guess.length) return null;
+      return { coin: guess[0], coins: guess, address: validateAddress(guess[0], s).address, amount: null, memo: '', label: '', message: '', params: {} };
+    }
+    var v = validateAddress(coin, addr);
+    if (!v.ok) return null;
+    var params = {};
+    if (query) {
+      var parts = query.split('&');
+      for (var i = 0; i < parts.length; i++) {
+        if (!parts[i]) continue;
+        var eq = parts[i].indexOf('=');
+        var k = decodeComponent(eq < 0 ? parts[i] : parts[i].slice(0, eq));
+        var val = decodeComponent(eq < 0 ? '' : parts[i].slice(eq + 1));
+        if (k == null || val == null) return null;
+        if (!(k in params)) params[k] = val;
+      }
+    }
+    var amountRaw = params.amount != null ? params.amount : coin === 'ARRR' ? params.amt : undefined;
+    if (amountRaw == null && params['req-amount'] != null) amountRaw = params['req-amount'];
+    var amount = null;
+    if (amountRaw != null && amountRaw !== '') {
+      if (!/^\d+(\.\d{1,8})?$/.test(amountRaw) && !/^\d+\.$/.test(amountRaw)) return null;
+      try { amount = normAmount(amountRaw.replace(/\.$/, '')); } catch (e) { return null; }
+    }
+    if (coin !== 'ARRR') {
+      for (var key in params) if (key.indexOf('req-') === 0 && key !== 'req-amount') return null;
+    }
+    var memo = '';
+    if (coin === 'ARRR') memo = params.memo != null ? params.memo : params.msg != null ? params.msg : params.message || '';
+    return {
+      coin: coin, coins: [coin], address: v.address, amount: amount, memo: memo,
+      label: coin === 'ARRR' ? '' : params.label || '', message: coin === 'ARRR' ? '' : params.message || '', params: params
+    };
+  }
+
+  /* ---------- matching payments without memo ---------- */
+  /* tagAmount('12.5', 42, { digits: 3 }) → '12.50000042': the tag is added in the smallest units, so it costs the
+   * payer at most (10^digits − 1) units. readTag(received, base, digits) recovers it (or null). */
+  function tagAmount(amount, tag, opts) {
+    var digits = (opts && opts.digits) || 3;
+    if (!(digits >= 1 && digits <= 6)) throw K.error('INVALID', 'digits must be 1–6', { field: 'digits' });
+    var max = Math.pow(10, digits);
+    if (!Number.isInteger(tag) || tag < 0 || tag >= max) throw K.error('INVALID', 'Tag must be an integer below ' + max, { field: 'tag' });
+    var base = U.toUnits(normAmount(amount));
+    return U.formatAmount(base + BigInt(tag));
+  }
+  function readTag(received, base, opts) {
+    var digits = (opts && opts.digits) || 3;
+    var r, b;
+    try { r = U.toUnits(normAmount(received)); b = U.toUnits(normAmount(base)); } catch (e) { return null; }
+    var diff = r - b;
+    return diff >= 0n && diff < BigInt(Math.pow(10, digits)) ? Number(diff) : null;
+  }
+
+  /* ---------- memo templates and price lists ---------- */
+  /* fill('Art. {sku} · Beleg {ref}', { sku: 'A-17', ref: 'R-2026-0042' }) → 'Art. A-17 · Beleg R-2026-0042'.
+   * Unknown placeholders stay visible, so a missing value is noticed instead of silently dropped. */
+  function fill(template, vars) {
+    vars = vars || {};
+    return String(template == null ? '' : template).replace(/\{([a-zA-Z0-9_]+)\}/g, function (all, key) {
+      return Object.prototype.hasOwnProperty.call(vars, key) && vars[key] != null && vars[key] !== '' ? String(vars[key]) : all;
+    });
+  }
+  function placeholders(template) {
+    var out = [], re = /\{([a-zA-Z0-9_]+)\}/g, mm;
+    while ((mm = re.exec(String(template || '')))) if (out.indexOf(mm[1]) < 0) out.push(mm[1]);
+    return out;
+  }
+
+  /* item(raw) → a clean price-list entry or null. Use it on everything loaded from QDN or localStorage.
+   * { id, title, sku, prices: { QORT: '1.5', ARRR: '12' }, memo: 'template' } */
+  function item(raw) {
+    if (!U.isObj(raw)) return null;
+    if (!U.isStr(raw.title, 120) || !raw.title.trim()) return null;
+    var out = {
+      id: U.isStr(raw.id, 64) && raw.id ? raw.id : U.randomId(10),
+      title: raw.title.trim(),
+      sku: U.isStr(raw.sku, 64) ? raw.sku.trim() : '',
+      prices: {},
+      memo: U.isStr(raw.memo, 300) ? raw.memo : ''
+    };
+    if (U.isObj(raw.prices)) {
+      for (var c in raw.prices) {
+        if (!SPEC[c]) continue;
+        try { var a = normAmount(raw.prices[c]); if (a) out.prices[c] = a; } catch (e) { /* skip invalid price */ }
+      }
+    }
+    return out;
+  }
+
+  /* forItem(item, coin, { address, vars, tag, digits }) → build() result for one article.
+   * vars fill the memo template; {sku}, {title} and {id} are provided from the item. */
+  function forItem(it, coin, opts) {
+    opts = opts || {};
+    coin = coinOf(coin);
+    var clean = item(it);
+    if (!clean) throw K.error('INVALID', 'Invalid item', { field: 'item' });
+    var price = clean.prices[coin];
+    if (!price) throw K.error('INVALID', 'No ' + coin + ' price for ' + clean.title, { field: 'amount' });
+    if (opts.tag != null) price = tagAmount(price, opts.tag, { digits: opts.digits });
+    var vars = { sku: clean.sku, title: clean.title, id: clean.id };
+    if (opts.vars) for (var k in opts.vars) if (Object.prototype.hasOwnProperty.call(opts.vars, k)) vars[k] = opts.vars[k];
+    var memo = fill(clean.memo, vars);
+    var r = build({ coin: coin, address: opts.address, amount: price, memo: memo, label: opts.label });
+    r.item = clean;
+    if (placeholders(memo).length) r.warnings.push('MEMO_PLACEHOLDER');
+    return r;
+  }
+
+  /* ---------- outputs ---------- */
+  /* qr(request | uri, opts) → SVG markup. Level M by default (raised automatically when it costs no size, lowered
+   * to L only when M cannot hold the data and no level was asked for). */
+  function qr(req, opts) {
+    var uri = typeof req === 'string' ? req : req && req.uri;
+    if (!uri) throw K.error('INVALID', 'Nothing to encode', { field: 'uri' });
+    var o = { ecc: 'M', title: uri };
+    if (opts) for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+    if (!(opts && opts.ecc)) { var fit = qrSize(uri); if (fit) o.ecc = fit.ecc; }
+    return K.qr.svg(uri, o);
+  }
+
+  /* Pay a request inside a Qortal UI (SEND_COIN; the user confirms). Accepts a request object or a URI. */
+  async function pay(req) {
+    var r = typeof req === 'string' ? parse(req) : req;
+    if (!r || !r.coin || !r.address) throw K.error('INVALID', 'Not a payment request', { field: 'uri' });
+    if (!r.amount) throw K.error('INVALID', 'The request has no amount', { field: 'amount' });
+    return K.pay.send({ coin: r.coin, recipient: r.address, amount: r.amount, memo: r.coin === 'ARRR' ? r.memo : undefined });
+  }
+
+  /* ---------- NFC (Web NFC: Chrome on Android, top-level page, https) ----------
+   * Writes the URI onto an NFC tag (NTAG213 holds 144 bytes, NTAG215 504, NTAG216 888). Tapping the tag opens the
+   * payer's wallet on Android if the wallet handles the scheme. iOS does not open wallet schemes from tags in the
+   * background, and Q-Apps in an iframe (Hub, Go) cannot use Web NFC – then offer the URI for an NFC writer app. */
+  var nfc = {
+    available: function () {
+      try {
+        var g = typeof window !== 'undefined' ? window : null;
+        if (!g || typeof g.NDEFReader !== 'function') return false;
+        if (g.isSecureContext === false) return false;
+        return g.top === g;
+      } catch (e) { return false; }
+    },
+    /* Bytes the record needs on the tag (NDEF URI record with the "no prefix" code, plus TLV framing). */
+    size: function (uri) {
+      var n = memoBytes(uri) + 1;                 // payload: identifier code + URI
+      var rec = 3 + (n > 255 ? 3 : 0) + 1 + n;    // header, type length, payload length (1 or 4), type 'U'
+      return rec + (rec > 254 ? 4 : 2) + 1;       // TLV + terminator
+    },
+    write: async function (req, opts) {
+      var uri = typeof req === 'string' ? req : req && req.uri;
+      if (!uri) throw K.error('INVALID', 'Nothing to write', { field: 'uri' });
+      if (!nfc.available()) throw K.error('UNSUPPORTED', 'Web NFC is not available here');
+      try {
+        var w = new window.NDEFReader();
+        await w.write({ records: [{ recordType: 'url', data: uri }] }, { overwrite: true, signal: opts && opts.signal });
+        return true;
+      } catch (e) {
+        var name = e && e.name;
+        if (name === 'NotAllowedError') throw K.error('DECLINED', 'NFC permission denied');
+        if (name === 'NotSupportedError') throw K.error('UNSUPPORTED', 'NFC not supported');
+        if (name === 'AbortError') throw K.error('TIMEOUT', 'NFC write aborted');
+        throw K.error('ERROR', (e && e.message) || 'NFC write failed');
+      }
+    }
+  };
+
+  K.payreq = {
+    COINS: COIN_LIST, SPEC: SPEC, MEMO_MAX: MEMO_MAX,
+    validateAddress: validateAddress, detect: detect, build: build, parse: parse,
+    memoBytes: memoBytes, normAmount: normAmount, tagAmount: tagAmount, readTag: readTag,
+    fill: fill, placeholders: placeholders, item: item, forItem: forItem,
+    qr: qr, qrSize: qrSize, DENSE_VERSION: DENSE_VERSION, pay: pay, nfc: nfc,
+    _sha256: sha256
+  };
+})(QKit);
+
+if (typeof module !== 'undefined' && module.exports) module.exports = QKit;
+</script>
+<!-- qkit:end -->
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>QR-Kasse</h1>
+    </div>
+    <div class="row">
+      <span id="mode" class="badge"></span>
+      <select id="lang" aria-label="Language" style="width:auto"><option value="de">Deutsch</option><option value="en">English</option></select>
+    </div>
+  </header>
+  <p class="lead" data-i18n="lead"></p>
+
+  <h2 data-i18n="h.pay"></h2>
+  <section class="panel pay">
+    <div>
+      <div class="grid2">
+        <div>
+          <label for="item" data-i18n="f.item"></label>
+          <select id="item"></select>
+        </div>
+        <div>
+          <label for="ref" data-i18n="f.ref"></label>
+          <input id="ref" autocomplete="off" data-i18n-attr="placeholder:f.refPh">
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label data-i18n="f.coin"></label>
+        <div id="coins" class="coins" role="group"></div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div>
+          <label for="amount" data-i18n="f.amount"></label>
+          <input id="amount" inputmode="decimal" autocomplete="off">
+          <div id="amountSt" class="st"></div>
+        </div>
+        <div>
+          <label for="tagOn"><input type="checkbox" id="tagOn" style="width:auto;margin:0 6px 0 0"><span data-i18n="f.tag"></span></label>
+          <div class="row" style="flex-wrap:nowrap">
+            <input id="tag" type="number" min="0" max="999" step="1" style="width:110px">
+            <button id="nextTag" type="button" data-i18n="b.next"></button>
+          </div>
+          <div class="st muted" data-i18n="f.tagHelp"></div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label for="memo" data-i18n="f.memo"></label>
+        <textarea id="memo" rows="2" autocomplete="off"></textarea>
+        <div id="memoSt" class="st"></div>
+      </div>
+      <ul id="notes" class="notes"></ul>
+    </div>
+    <div>
+      <div id="qr" class="qrbox empty"></div>
+      <div id="sum" class="big"></div>
+      <div id="sumSub" class="sub"></div>
+      <code id="uri" class="uri" hidden></code>
+      <div class="row" style="margin-top:12px">
+        <button id="copy" type="button" data-i18n="b.copy" disabled></button>
+        <button id="png" type="button" data-i18n="b.png" disabled></button>
+        <button id="svgBtn" type="button" data-i18n="b.svg" disabled></button>
+        <button id="printBtn" type="button" data-i18n="b.print" disabled></button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="nfc" type="button" data-i18n="b.nfc" disabled></button>
+      </div>
+      <div id="nfcSt" class="st muted"></div>
+    </div>
+  </section>
+
+  <h2 data-i18n="h.items"></h2>
+  <section class="panel">
+    <table>
+      <thead><tr><th data-i18n="t.title"></th><th data-i18n="t.prices"></th><th data-i18n="t.memo"></th><th></th></tr></thead>
+      <tbody id="items"></tbody>
+    </table>
+    <form id="itemForm" style="margin-top:14px" autocomplete="off">
+      <input type="hidden" id="iId">
+      <div class="grid2">
+        <div><label for="iTitle" data-i18n="t.title"></label><input id="iTitle" maxlength="120" required></div>
+        <div><label for="iSku" data-i18n="t.sku"></label><input id="iSku" maxlength="64"></div>
+      </div>
+      <div style="margin-top:10px">
+        <label for="iMemo" data-i18n="t.memoTpl"></label>
+        <input id="iMemo" maxlength="300" data-i18n-attr="placeholder:t.memoPh">
+      </div>
+      <div id="iPrices" class="grid2" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" type="submit" id="iSave" data-i18n="b.saveItem"></button>
+        <button type="button" id="iCancel" data-i18n="b.cancel" hidden></button>
+      </div>
+    </form>
+    <details>
+      <summary data-i18n="b.more"></summary>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="export" data-i18n="b.export"></button>
+        <label class="muted" style="margin:0"><input type="file" id="import" accept="application/json" hidden><span role="button" tabindex="0" id="importBtn" style="border:1px solid var(--line);border-radius:8px;padding:7px 12px;display:inline-block;cursor:pointer;color:var(--fg)" data-i18n="b.import"></span></label>
+        <button type="button" id="qdnSave" data-i18n="b.qdnSave" hidden></button>
+        <button type="button" id="qdnLoad" data-i18n="b.qdnLoad" hidden></button>
+      </div>
+    </details>
+  </section>
+
+  <h2 data-i18n="h.addr"></h2>
+  <section class="panel">
+    <p class="muted" style="margin:0 0 12px" data-i18n="addr.help"></p>
+    <div id="addrs" class="grid2"></div>
+    <div class="row" style="margin-top:12px"><button type="button" id="fromWallet" data-i18n="b.fromWallet" hidden></button></div>
+  </section>
+</main>
+<div id="print"></div>
+
+<script>
+(async function () {
+  'use strict';
+  var K = QKit, P = K.payreq, U = K.util, html = U.html;
+  var COINS = P.COINS;
+  var NAMES = { QORT: 'QORT', BTC: 'BTC', LTC: 'LTC', DOGE: 'DOGE', DGB: 'DGB', RVN: 'RVN', ARRR: 'ARRR' };
+
+  var I18N = {
+    de: {
+      lead: 'Zahlungs-QR-Codes für alle Coins des Qortal-Wallets. Beim Scannen öffnet sich die Wallet des Kunden mit Adresse und Betrag – bei Pirate Chain auch mit einer Nachricht (z. B. Beleg- oder Artikelnummer), damit du die Zahlung zuordnen kannst.',
+      'h.pay': 'Zahlung', 'h.items': 'Preisliste', 'h.addr': 'Empfangsadressen',
+      'f.item': 'Artikel', 'f.free': 'Freier Betrag', 'f.ref': 'Beleg / Referenz', 'f.refPh': 'z. B. R-2026-0042', 'f.coin': 'Coin',
+      'f.amount': 'Betrag', 'f.tag': 'Eindeutiger Betrag', 'f.tagHelp': 'Hängt eine Kennung an die letzten Stellen an (max. 0,00000999). So ordnest du Zahlungen ohne Memo zu.',
+      'f.memo': 'Nachricht (Memo)', 'b.next': 'Nächste', 'b.copy': 'Zahlungslink kopieren', 'b.png': 'PNG', 'b.svg': 'SVG', 'b.print': 'Drucken',
+      'b.nfc': 'Auf NFC-Tag schreiben', 'b.saveItem': 'Artikel speichern', 'b.updateItem': 'Änderung speichern', 'b.cancel': 'Abbrechen', 'b.edit': 'Bearbeiten', 'b.del': 'Löschen',
+      'b.more': 'Sichern & übertragen', 'b.export': 'Als JSON exportieren', 'b.import': 'JSON importieren', 'b.qdnSave': 'Auf meinem Namen sichern (QDN)', 'b.qdnLoad': 'Von meinem Namen laden',
+      'b.fromWallet': 'Adressen aus meinem Wallet übernehmen',
+      't.title': 'Artikel', 't.sku': 'Artikelnummer', 't.prices': 'Preise', 't.memo': 'Nachricht', 't.memoTpl': 'Vorlage für die Nachricht',
+      't.memoPh': 'Art. {sku} · Beleg {ref}', 't.empty': 'Noch keine Artikel. Lege unten den ersten an – oder nutze „Freier Betrag“.',
+      'addr.help': 'Nur Coins mit gültiger Adresse lassen sich auswählen. Jede Adresse wird samt Prüfsumme kontrolliert, damit kein Tippfehler auf den Ausdruck gelangt.',
+      'ok.p2pkh': 'Gültig (Standard-Adresse)', 'ok.p2sh': 'Gültig (Script-Adresse)', 'ok.p2wpkh': 'Gültig (SegWit)', 'ok.p2wsh': 'Gültig (SegWit Script)', 'ok.p2tr': 'Gültig (Taproot)',
+      'ok.qortal': 'Gültige Qortal-Adresse', 'ok.sapling': 'Gültig (Sapling, zs1…)', 'ok.ironwood': 'Gültig (Ironwood, pirate1…)', 'ok.other': 'Gültig',
+      'r.FORMAT': 'Keine Adresse dieses Coins', 'r.CHECKSUM': 'Prüfsumme falsch – vermutlich ein Tippfehler', 'r.NETWORK': 'Adresse eines anderen Coins oder Netzes', 'r.LENGTH': 'Falsche Länge',
+      'a.invalid': 'Ungültiger Betrag (Punkt oder Komma, höchstens 8 Nachkommastellen)', 'a.none': 'Ohne Betrag tippt der Kunde selbst ein',
+      'm.bytes': '{n} von 512 Byte', 'm.local': 'Nur in der Wallet des Kunden sichtbar – kommt bei dir nicht an.',
+      'n.addr': 'Adresse', 'n.amount': 'Betrag', 'n.memo': 'Nachricht auf der Blockchain', 'n.prefilled': 'wird vorausgefüllt', 'n.manual': 'muss der Kunde eintippen', 'n.none': 'gibt es bei diesem Coin nicht',
+      'w.NO_PREFILL': 'QORT hat kein Wallet-Linkformat: Der Code enthält nur die Adresse. Betrag und Nachricht muss der Kunde selbst eintragen.',
+      'w.MEMO_NOT_ON_CHAIN': 'Dieser Coin überträgt keine Nachricht. Sie erscheint nur als Notiz in der Wallet des Kunden. Zum Zuordnen „Eindeutiger Betrag“ nutzen.',
+      'w.ARRR_IRONWOOD': 'pirate1-Adressen (Ironwood) kann das Qortal-Wallet derzeit nicht bezahlen – nur externe Wallets wie Stashi. Für Qortal-Kunden eine zs1-Adresse verwenden.',
+      'w.QR_DENSE': 'Der Code wird sehr dicht und lässt sich gedruckt schlecht scannen. Nachricht kürzen.', 'w.QR_TOO_LONG': 'Zu viele Daten für einen QR-Code. Nachricht kürzen.',
+      'w.MEMO_PLACEHOLDER': 'In der Nachricht ist noch ein Platzhalter offen (z. B. {ref}). Feld „Beleg / Referenz“ ausfüllen.',
+      'q.empty': 'Wähle einen Coin mit hinterlegter Adresse.', 'q.noaddr': 'Für {coin} ist keine gültige Adresse hinterlegt.',
+      'nfc.ready': 'Telefon an den Tag halten …', 'nfc.done': 'Auf den Tag geschrieben.', 'nfc.size': 'Benötigt {n} Byte: {tag}.',
+      'nfc.no': 'NFC-Schreiben geht nur in Chrome auf Android, wenn die Seite direkt geöffnet ist (nicht im Hub). Alternativ den Zahlungslink kopieren und mit einer NFC-App (z. B. NFC Tools, Datensatz „Benutzerdefinierte URL/URI“) auf einen Tag schreiben. Antippen öffnet unter Android die Wallet, sofern sie den Link unterstützt; iPhones öffnen Wallet-Links von Tags nicht automatisch.',
+      'nfc.qort': 'QORT: Der Tag würde nur die Adresse enthalten.',
+      'tag.213': 'passt auf NTAG213', 'tag.215': 'NTAG215 nötig', 'tag.216': 'NTAG216 nötig', 'tag.none': 'zu groß für gängige Tags',
+      'copied': 'Kopiert.', 'saved': 'Gespeichert.', 'deleted': 'Gelöscht.', 'imported': '{n} Artikel importiert.', 'importBad': 'Datei enthält keine gültige Preisliste.',
+      'qdnSaved': 'Auf deinem Namen gesichert.', 'qdnNone': 'Auf deinem Namen ist noch keine Preisliste gesichert.', 'walletDone': '{n} Adressen übernommen.',
+      'confirmDel': 'Wirklich löschen?', 'err.DECLINED': 'Abgelehnt.', 'err.NO_NAME': 'Zum Sichern auf QDN brauchst du einen registrierten Namen.', 'err.TIMEOUT': 'Keine Antwort.', 'err.UNSUPPORTED': 'Hier nicht verfügbar.'
+    },
+    en: {
+      lead: 'Payment QR codes for every coin of the Qortal wallet. Scanning opens the customer\'s wallet with address and amount filled in – for Pirate Chain also a message (receipt or article number) so you can match the payment.',
+      'h.pay': 'Payment', 'h.items': 'Price list', 'h.addr': 'Receiving addresses',
+      'f.item': 'Article', 'f.free': 'Custom amount', 'f.ref': 'Receipt / reference', 'f.refPh': 'e.g. R-2026-0042', 'f.coin': 'Coin',
+      'f.amount': 'Amount', 'f.tag': 'Unique amount', 'f.tagHelp': 'Adds an identifier in the last digits (at most 0.00000999) to match payments that carry no memo.',
+      'f.memo': 'Message (memo)', 'b.next': 'Next', 'b.copy': 'Copy payment link', 'b.png': 'PNG', 'b.svg': 'SVG', 'b.print': 'Print',
+      'b.nfc': 'Write to NFC tag', 'b.saveItem': 'Save article', 'b.updateItem': 'Save changes', 'b.cancel': 'Cancel', 'b.edit': 'Edit', 'b.del': 'Delete',
+      'b.more': 'Back up & transfer', 'b.export': 'Export as JSON', 'b.import': 'Import JSON', 'b.qdnSave': 'Back up to my name (QDN)', 'b.qdnLoad': 'Load from my name',
+      'b.fromWallet': 'Take addresses from my wallet',
+      't.title': 'Article', 't.sku': 'Article number', 't.prices': 'Prices', 't.memo': 'Message', 't.memoTpl': 'Message template',
+      't.memoPh': 'Art. {sku} · Receipt {ref}', 't.empty': 'No articles yet. Add the first one below – or use "Custom amount".',
+      'addr.help': 'Only coins with a valid address can be selected. Every address is checked including its checksum, so no typo ends up in print.',
+      'ok.p2pkh': 'Valid (standard address)', 'ok.p2sh': 'Valid (script address)', 'ok.p2wpkh': 'Valid (SegWit)', 'ok.p2wsh': 'Valid (SegWit script)', 'ok.p2tr': 'Valid (Taproot)',
+      'ok.qortal': 'Valid Qortal address', 'ok.sapling': 'Valid (Sapling, zs1…)', 'ok.ironwood': 'Valid (Ironwood, pirate1…)', 'ok.other': 'Valid',
+      'r.FORMAT': 'Not an address of this coin', 'r.CHECKSUM': 'Checksum wrong – probably a typo', 'r.NETWORK': 'Address of another coin or network', 'r.LENGTH': 'Wrong length',
+      'a.invalid': 'Invalid amount (dot or comma, at most 8 decimals)', 'a.none': 'Without an amount the customer types it in',
+      'm.bytes': '{n} of 512 bytes', 'm.local': 'Only shown in the customer\'s wallet – it never reaches you.',
+      'n.addr': 'Address', 'n.amount': 'Amount', 'n.memo': 'On-chain message', 'n.prefilled': 'is filled in', 'n.manual': 'the customer types it in', 'n.none': 'does not exist for this coin',
+      'w.NO_PREFILL': 'QORT has no wallet link format: the code holds only the address. The customer enters amount and message.',
+      'w.MEMO_NOT_ON_CHAIN': 'This coin carries no message. It only shows as a note in the customer\'s wallet. Use "Unique amount" to match payments.',
+      'w.ARRR_IRONWOOD': 'The Qortal wallet cannot pay pirate1 (Ironwood) addresses yet – only external wallets such as Stashi. Use a zs1 address for Qortal customers.',
+      'w.QR_DENSE': 'The code gets very dense and scans poorly when printed. Shorten the message.', 'w.QR_TOO_LONG': 'Too much data for a QR code. Shorten the message.',
+      'w.MEMO_PLACEHOLDER': 'The message still has an open placeholder (e.g. {ref}). Fill in "Receipt / reference".',
+      'q.empty': 'Pick a coin with a stored address.', 'q.noaddr': 'No valid address stored for {coin}.',
+      'nfc.ready': 'Hold the phone to the tag …', 'nfc.done': 'Written to the tag.', 'nfc.size': 'Needs {n} bytes: {tag}.',
+      'nfc.no': 'Writing NFC works only in Chrome on Android with this page opened directly (not inside the Hub). Alternatively copy the payment link and write it with an NFC app (e.g. NFC Tools, record "Custom URL/URI"). On Android a tap opens the wallet if it supports the link; iPhones do not open wallet links from tags automatically.',
+      'nfc.qort': 'QORT: the tag would hold only the address.',
+      'tag.213': 'fits an NTAG213', 'tag.215': 'needs an NTAG215', 'tag.216': 'needs an NTAG216', 'tag.none': 'too large for common tags',
+      'copied': 'Copied.', 'saved': 'Saved.', 'deleted': 'Deleted.', 'imported': '{n} articles imported.', 'importBad': 'The file holds no valid price list.',
+      'qdnSaved': 'Backed up to your name.', 'qdnNone': 'No price list backed up to your name yet.', 'walletDone': '{n} addresses taken over.',
+      'confirmDel': 'Really delete?', 'err.DECLINED': 'Declined.', 'err.NO_NAME': 'Backing up to QDN needs a registered name.', 'err.TIMEOUT': 'No answer.', 'err.UNSUPPORTED': 'Not available here.'
+    }
+  };
+
+  var mode = await K.init({ app: 'qr-kasse', prefix: 'qrkasse_', storagePrefix: 'qrkasse:', langs: ['de', 'en'], defaultLang: 'de', i18n: I18N });
+  var t = K.t;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- state ---------- */
+  var addresses = U.store.get('addresses', {}) || {};
+  var items = (U.store.get('items', []) || []).map(P.item).filter(Boolean);
+  var state = { coin: U.store.get('coin', null), itemId: '', tag: Number(U.store.get('tag', 0)) || 0, current: null };
+  function saveState() {
+    U.store.set('addresses', addresses);
+    U.store.set('items', items);
+    U.store.set('coin', state.coin);
+    U.store.set('tag', state.tag);
+  }
+  function validAddr(coin) { var v = P.validateAddress(coin, addresses[coin] || ''); return v.ok ? v : null; }
+
+  /* ---------- header ---------- */
+  $('mode').textContent = mode;
+  $('mode').className = 'badge ' + mode;
+  $('lang').value = K.i18n.lang;
+  $('lang').onchange = function () { K.i18n.setLang(this.value); };
+  K.on('lang', function () { $('lang').value = K.i18n.lang; renderAll(); });
+  if (mode === 'hub') { $('fromWallet').hidden = false; $('qdnSave').hidden = false; $('qdnLoad').hidden = false; }
+
+  /* ---------- addresses ---------- */
+  function addrStatus(coin) {
+    var raw = addresses[coin] || '';
+    var el = $('st-' + coin);
+    if (!el) return;
+    if (!raw.trim()) { el.className = 'st'; el.textContent = ''; return; }
+    var v = P.validateAddress(coin, raw);
+    if (!v.ok) { el.className = 'st bad'; el.textContent = t('r.' + v.reason); return; }
+    var key = 'ok.' + v.type;
+    el.className = v.warnings.length ? 'st warn' : 'st ok';
+    el.textContent = (t(key) === key ? t('ok.other') : t(key)) + (v.warnings.length ? ' – ' + v.warnings.map(function (w) { return t('w.' + w); }).join(' ') : '');
+  }
+  function renderAddrs() {
+    $('addrs').innerHTML = COINS.map(function (c) {
+      return String(html`<div><label for="a-${c}">${NAMES[c]}</label><input id="a-${c}" data-coin="${c}" value="${addresses[c] || ''}" spellcheck="false" autocapitalize="off" autocomplete="off"><div id="st-${c}" class="st"></div></div>`);
+    }).join('');
+    COINS.forEach(addrStatus);
+    $('addrs').querySelectorAll('input').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        addresses[inp.dataset.coin] = inp.value.trim();
+        saveState();
+        addrStatus(inp.dataset.coin);
+        renderCoins();
+        update();
+      });
+    });
+  }
+  $('fromWallet').onclick = function () {
+    K.ui.busy(this, async function () {
+      var n = 0;
+      for (var i = 0; i < COINS.length; i++) {
+        var c = COINS[i];
+        try {
+          var a = await K.pay.address(c);
+          if (a && P.validateAddress(c, a).ok) { addresses[c] = String(a); n++; }
+        } catch (e) { /* wallet of this coin not loaded – skip */ }
+      }
+      saveState();
+      renderAddrs(); renderCoins(); update();
+      K.ui.toast(t('walletDone', { n: n }), { type: n ? 'ok' : 'err' });
+    });
+  };
+
+  /* ---------- coin picker ---------- */
+  function renderCoins() {
+    var usable = COINS.filter(validAddr);
+    if (state.coin && !validAddr(state.coin)) state.coin = null;
+    if (!state.coin && usable.length) state.coin = usable[0];
+    $('coins').innerHTML = COINS.map(function (c) {
+      return String(html`<button type="button" data-coin="${c}" aria-pressed="${String(c === state.coin)}" ${validAddr(c) ? '' : U.raw('disabled')}>${NAMES[c]}</button>`);
+    }).join('');
+    $('coins').querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { state.coin = b.dataset.coin; saveState(); renderCoins(); fillFromItem(); };
+    });
+  }
+
+  /* ---------- price list ---------- */
+  function priceText(it) {
+    var parts = COINS.filter(function (c) { return it.prices[c]; }).map(function (c) { return it.prices[c] + ' ' + c; });
+    return parts.length ? parts.join(' · ') : '–';
+  }
+  function renderItems() {
+    var tb = $('items');
+    if (!items.length) {
+      tb.innerHTML = String(html`<tr><td colspan="4" class="muted">${t('t.empty')}</td></tr>`);
+    } else {
+      tb.innerHTML = items.map(function (it) {
+        return String(html`<tr><td><strong>${it.title}</strong>${it.sku ? html`<div class="muted">${it.sku}</div>` : ''}</td>
+          <td class="prices">${priceText(it)}</td><td class="muted">${it.memo || '–'}</td>
+          <td style="white-space:nowrap"><button type="button" data-edit="${it.id}">${t('b.edit')}</button> <button type="button" data-del="${it.id}">${t('b.del')}</button></td></tr>`);
+      }).join('');
+    }
+    tb.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(b.dataset.edit); }; });
+    tb.querySelectorAll('[data-del]').forEach(function (b) {
+      /* two clicks instead of confirm(): modal dialogs may be blocked inside the UI's frame */
+      b.onclick = function () {
+        var it = items.find(function (x) { return x.id === b.dataset.del; });
+        if (!it) return;
+        if (!b.dataset.armed) {
+          b.dataset.armed = '1';
+          b.textContent = t('confirmDel', { t: it.title });
+          setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = t('b.del'); } }, 4000);
+          return;
+        }
+        items = items.filter(function (x) { return x.id !== it.id; });
+        saveState(); renderItems(); renderItemSelect(); update();
+        K.ui.toast(t('deleted'));
+      };
+    });
+    $('iPrices').innerHTML = COINS.map(function (c) {
+      return String(html`<div><label for="ip-${c}">${NAMES[c]}</label><input id="ip-${c}" inputmode="decimal" autocomplete="off"><div id="ips-${c}" class="st"></div></div>`);
+    }).join('');
+    COINS.forEach(function (c) {
+      $('ip-' + c).addEventListener('input', function () {
+        var st = $('ips-' + c), v = this.value.trim();
+        if (!v) { st.textContent = ''; st.className = 'st'; return; }
+        try { P.normAmount(v); st.textContent = ''; st.className = 'st'; } catch (e) { st.textContent = t('a.invalid'); st.className = 'st bad'; }
+      });
+    });
+    renderItemSelect();
+  }
+  function renderItemSelect() {
+    var sel = $('item'), keep = state.itemId;
+    sel.innerHTML = String(html`<option value="">${t('f.free')}</option>${items.map(function (it) { return html`<option value="${it.id}">${it.title}${it.sku ? ' (' + it.sku + ')' : ''}</option>`; })}`);
+    sel.value = items.some(function (it) { return it.id === keep; }) ? keep : '';
+    state.itemId = sel.value;
+  }
+  function editItem(id) {
+    var it = items.find(function (x) { return x.id === id; });
+    if (!it) return;
+    $('iId').value = it.id; $('iTitle').value = it.title; $('iSku').value = it.sku; $('iMemo').value = it.memo;
+    COINS.forEach(function (c) { $('ip-' + c).value = it.prices[c] || ''; $('ips-' + c).textContent = ''; });
+    $('iSave').textContent = t('b.updateItem'); $('iCancel').hidden = false;
+    $('iTitle').focus();
+  }
+  function resetForm() {
+    $('itemForm').reset(); $('iId').value = '';
+    COINS.forEach(function (c) { $('ips-' + c).textContent = ''; });
+    $('iSave').textContent = t('b.saveItem'); $('iCancel').hidden = true;
+  }
+  $('iCancel').onclick = resetForm;
+  $('itemForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    var prices = {}, bad = false;
+    COINS.forEach(function (c) {
+      var v = $('ip-' + c).value.trim();
+      if (!v) return;
+      try { prices[c] = P.normAmount(v); } catch (e) { bad = true; $('ips-' + c).textContent = t('a.invalid'); $('ips-' + c).className = 'st bad'; }
+    });
+    if (bad) return;
+    var it = P.item({ id: $('iId').value || undefined, title: $('iTitle').value, sku: $('iSku').value, memo: $('iMemo').value, prices: prices });
+    if (!it) { $('iTitle').focus(); return; }
+    var i = items.findIndex(function (x) { return x.id === it.id; });
+    if (i >= 0) items[i] = it; else items.push(it);
+    saveState(); resetForm(); renderItems();
+    state.itemId = it.id; $('item').value = it.id; fillFromItem();
+    K.ui.toast(t('saved'), { type: 'ok' });
+  };
+
+  /* backup */
+  function exportJson() { return JSON.stringify({ format: 'qkit-pricelist', version: 1, items: items, addresses: addresses }, null, 2); }
+  function importJson(text) {
+    var d = JSON.parse(text);
+    if (!U.isObj(d) || !Array.isArray(d.items)) throw K.error('INVALID', 'not a price list');
+    var list = d.items.map(P.item).filter(Boolean);
+    if (U.isObj(d.addresses)) COINS.forEach(function (c) { if (U.isStr(d.addresses[c], 200) && P.validateAddress(c, d.addresses[c]).ok) addresses[c] = d.addresses[c]; });
+    items = list;
+    saveState(); renderAll();
+    return list.length;
+  }
+  async function saveBlob(blob, name) {
+    if (mode === 'hub') { await K.next.saveFile(blob, name); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  $('export').onclick = function () { saveBlob(new Blob([exportJson()], { type: 'application/json' }), 'qr-kasse-preisliste.json').catch(showErr); };
+  $('importBtn').onclick = function () { $('import').click(); };
+  $('importBtn').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('import').click(); } };
+  $('import').onchange = async function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    try { K.ui.toast(t('imported', { n: importJson(await f.text()) }), { type: 'ok' }); } catch (e) { K.ui.toast(t('importBad'), { type: 'err' }); }
+  };
+  $('qdnSave').onclick = function () {
+    K.ui.busy(this, async function () {
+      try { await K.identity.connect(); await K.qdn.saveMine('pricelist', JSON.parse(exportJson())); K.ui.toast(t('qdnSaved'), { type: 'ok' }); } catch (e) { showErr(e); }
+    });
+  };
+  $('qdnLoad').onclick = function () {
+    K.ui.busy(this, async function () {
+      try {
+        await K.identity.connect();
+        var d = await K.qdn.loadMine('pricelist');
+        if (!d) { K.ui.toast(t('qdnNone')); return; }
+        K.ui.toast(t('imported', { n: importJson(JSON.stringify(d)) }), { type: 'ok' });
+      } catch (e) { showErr(e); }
+    });
+  };
+  function showErr(e) { K.ui.toast(K.ui.errorText(e), { type: 'err' }); }
+
+  /* ---------- payment ---------- */
+  function currentItem() { return items.find(function (x) { return x.id === state.itemId; }) || null; }
+  function fillFromItem() {
+    var it = currentItem();
+    if (it) {
+      $('amount').value = state.coin && it.prices[state.coin] ? it.prices[state.coin] : '';
+      $('memo').value = it.memo || '';
+    }
+    update();
+  }
+  $('item').onchange = function () { state.itemId = this.value; if (!this.value) { $('amount').value = ''; $('memo').value = ''; } fillFromItem(); };
+  ['amount', 'memo', 'ref'].forEach(function (id) { $(id).addEventListener('input', update); });
+  $('tagOn').onchange = update;
+  $('tag').value = state.tag;
+  $('tag').addEventListener('input', function () { state.tag = Math.max(0, Math.min(999, Math.floor(Number(this.value) || 0))); saveState(); update(); });
+  $('nextTag').onclick = function () { state.tag = (state.tag + 1) % 1000; $('tag').value = state.tag; saveState(); update(); };
+
+  function setOutputs(on) { ['copy', 'png', 'svgBtn', 'printBtn'].forEach(function (id) { $(id).disabled = !on; }); }
+
+  function update() {
+    var notes = [], req = null;
+    state.current = null;
+    var coin = state.coin;
+    var memoField = $('memo'), amountSt = $('amountSt'), memoSt = $('memoSt');
+    amountSt.textContent = ''; amountSt.className = 'st'; memoSt.textContent = ''; memoSt.className = 'st';
+
+    if (!coin) {
+      $('qr').className = 'qrbox empty'; $('qr').textContent = t('q.empty');
+      $('sum').textContent = ''; $('sumSub').textContent = ''; $('uri').hidden = true; $('notes').innerHTML = '';
+      setOutputs(false); updateNfc(null);
+      return;
+    }
+    var spec = P.SPEC[coin];
+    var memo = P.fill(memoField.value, { ref: $('ref').value.trim(), sku: (currentItem() || {}).sku, title: (currentItem() || {}).title, id: (currentItem() || {}).id });
+    var amountRaw = $('amount').value.trim();
+    var amount = null, amountOk = true;
+    if (amountRaw) {
+      try { amount = P.normAmount(amountRaw); } catch (e) { amountOk = false; amountSt.textContent = t('a.invalid'); amountSt.className = 'st bad'; }
+    } else { amountSt.textContent = t('a.none'); amountSt.className = 'st muted'; }
+    if (amount && $('tagOn').checked) amount = P.tagAmount(amount, state.tag);
+
+    if (memoField.value) {
+      var bytes = P.memoBytes(memo);
+      memoSt.textContent = spec.memo ? t('m.bytes', { n: bytes }) : t('m.local');
+      memoSt.className = 'st ' + (spec.memo ? (bytes > P.MEMO_MAX ? 'bad' : 'muted') : 'warn');
+    }
+
+    if (amountOk) {
+      try {
+        req = P.build({ coin: coin, address: addresses[coin], amount: amount, memo: memo });
+        if (P.placeholders(memo).length) req.warnings.push('MEMO_PLACEHOLDER');
+      } catch (e) {
+        if (e.field === 'memo') { memoSt.textContent = t('m.bytes', { n: P.memoBytes(memo) }); memoSt.className = 'st bad'; }
+        else if (e.field === 'address') notes.push(html`<li class="n">${t('q.noaddr', { coin: coin })}</li>`);
+        req = null;
+      }
+    }
+
+    if (!req) {
+      $('qr').className = 'qrbox empty'; $('qr').textContent = '';
+      $('sum').textContent = ''; $('sumSub').textContent = ''; $('uri').hidden = true;
+      $('notes').innerHTML = notes.map(String).join('');
+      setOutputs(false); updateNfc(null);
+      return;
+    }
+
+    /* self-check: what a wallet will read from this code */
+    var back = P.parse(req.uri);
+    var consistent = back && back.address === req.address && (coin === 'QORT' || (back.amount === req.amount && back.memo === req.memo));
+    var svg;
+    try { svg = P.qr(req, { title: req.uri }); } catch (e) { svg = null; }
+    if (!consistent || !svg) {
+      $('qr').className = 'qrbox empty'; $('qr').textContent = t('w.QR_TOO_LONG');
+      setOutputs(false); updateNfc(null);
+    } else {
+      $('qr').className = 'qrbox';
+      $('qr').innerHTML = svg;
+      setOutputs(true);
+      updateNfc(req);
+    }
+    state.current = consistent && svg ? req : null;
+    $('sum').textContent = req.amount ? req.amount + ' ' + coin : coin;
+    $('sumSub').textContent = [currentItem() ? currentItem().title : '', req.memo || ''].filter(Boolean).join(' · ');
+    $('uri').hidden = false; $('uri').textContent = req.uri;
+
+    notes.push(html`<li class="y">${t('n.addr')}: ${t('n.prefilled')}</li>`);
+    if (req.amount) notes.push(html`<li class="${req.prefill.amount ? 'y' : 'n'}">${t('n.amount')}: ${req.prefill.amount ? t('n.prefilled') : t('n.manual')}</li>`);
+    if (spec.memo) { if (req.memo) notes.push(html`<li class="y">${t('n.memo')}: ${t('n.prefilled')}</li>`); }
+    else if (memo) notes.push(html`<li class="n">${t('n.memo')}: ${t('n.none')}</li>`);
+    req.warnings.forEach(function (w) { notes.push(html`<li class="w">${t('w.' + w)}</li>`); });
+    $('notes').innerHTML = notes.map(String).join('');
+  }
+
+  /* ---------- outputs ---------- */
+  function fileBase() {
+    var r = state.current;
+    return ('zahlung-' + r.coin + '-' + (r.amount || 'offen') + ($('ref').value.trim() ? '-' + $('ref').value.trim() : '')).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80);
+  }
+  $('copy').onclick = async function () {
+    if (!state.current) return;
+    try { await navigator.clipboard.writeText(state.current.uri); K.ui.toast(t('copied'), { type: 'ok' }); }
+    catch (e) {   /* clipboard blocked: select the link so it can be copied by hand */
+      var r = document.createRange(); r.selectNodeContents($('uri'));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    }
+  };
+  $('svgBtn').onclick = function () {
+    if (!state.current) return;
+    saveBlob(new Blob([P.qr(state.current)], { type: 'image/svg+xml' }), fileBase() + '.svg').catch(showErr);
+  };
+  $('png').onclick = function () {
+    if (!state.current) return;
+    var c = document.createElement('canvas');
+    K.qr.toCanvas(c, K.qr.encode(state.current.uri, { ecc: (P.qrSize(state.current.uri) || {}).ecc || 'M' }), { scale: 12 });
+    c.toBlob(function (b) { if (b) saveBlob(b, fileBase() + '.png').catch(showErr); }, 'image/png');
+  };
+  $('printBtn').onclick = function () {
+    if (!state.current) return;
+    var r = state.current;
+    $('print').innerHTML = String(html`<div style="padding-top:20mm">${U.raw(P.qr(r))}<div style="font-size:20pt;font-weight:700;margin-top:6mm">${r.amount ? r.amount + ' ' + r.coin : r.coin}</div>
+      <div>${currentItem() ? currentItem().title : ''}</div><div style="font-size:10pt;margin-top:3mm">${r.memo}</div></div>`);
+    window.print();
+  };
+
+  function tagName(n) { return n <= 144 ? t('tag.213') : n <= 504 ? t('tag.215') : n <= 888 ? t('tag.216') : t('tag.none'); }
+  function updateNfc(req) {
+    var st = $('nfcSt'), btn = $('nfc');
+    if (!req) { btn.disabled = true; st.textContent = ''; return; }
+    var n = P.nfc.size(req.uri);
+    var size = t('nfc.size', { n: n, tag: tagName(n) });
+    if (P.nfc.available()) { btn.disabled = false; st.textContent = size + (req.coin === 'QORT' ? ' ' + t('nfc.qort') : ''); }
+    else { btn.disabled = true; st.textContent = size + ' ' + t('nfc.no'); }
+  }
+  var nfcAbort = null;
+  $('nfc').onclick = async function () {
+    if (!state.current) return;
+    if (nfcAbort) nfcAbort.abort();
+    nfcAbort = new AbortController();
+    $('nfcSt').textContent = t('nfc.ready');
+    try { await P.nfc.write(state.current, { signal: nfcAbort.signal }); $('nfcSt').textContent = t('nfc.done'); K.ui.toast(t('nfc.done'), { type: 'ok' }); }
+    catch (e) { $('nfcSt').textContent = K.ui.errorText(e); }
+    finally { nfcAbort = null; }
+  };
+
+  function renderAll() {
+    K.i18n.apply();
+    renderAddrs(); renderItems(); renderCoins();
+    if (!$('iId').value) $('iSave').textContent = t('b.saveItem');
+    update();
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>

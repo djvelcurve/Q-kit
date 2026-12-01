@@ -1,0 +1,676 @@
+{
+ "valid": [
+  {
+   "coin": "QORT",
+   "address": "QM6ffzVF1c8av4ShZ1FpGykiE1bHvGFb5P",
+   "type": "qortal"
+  },
+  {
+   "coin": "QORT",
+   "address": "QMozRM2aRC9zYu6S7cc92Z9QySjU9h79jQ",
+   "type": "qortal"
+  },
+  {
+   "coin": "QORT",
+   "address": "Qams2GJGoDTpw59mB7zoTDyofEzWZhCnpG",
+   "type": "qortal"
+  },
+  {
+   "coin": "QORT",
+   "address": "QZpmbtu6Ru5hVBmRC5DX1vKmaj6UkXTELN",
+   "type": "qortal"
+  },
+  {
+   "coin": "BTC",
+   "address": "1NQZhjQG4NCHXGViLHEHfPx1n1T9xwYcs7",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "1Gm6famoBJdJsx8h1CB5mPD6Gnw8uVquh9",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "15sgSUXEkCmHa2EjEA4aKWBNLM9SBLj1ij",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "16GhT4ZqfAj2t81ZXKepyYD9FqzMzqxRA5",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "3B5QLbskamB5SZaEGJS7HvduP8TSyiMSJE",
+   "type": "p2sh"
+  },
+  {
+   "coin": "BTC",
+   "address": "3HiHTvbueVv6W4rchNmvFj1LQgxhEUbaSX",
+   "type": "p2sh"
+  },
+  {
+   "coin": "BTC",
+   "address": "3PKnNN5DnmHP1zSjmE5Fo4BM15jnDvqAGW",
+   "type": "p2sh"
+  },
+  {
+   "coin": "BTC",
+   "address": "3K4uubpSB9mXk9wosRzDDt835YyV4jGnbb",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "LVzo2z7pMdhF2jGL2jAS4vXXH2S4vKTjdT",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "LZBogZ7iTebamzNoYX3tjTZSYPV3FBZXNh",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "LYdx47vzvUpAXopQzHnqYyWmbfcgPWWV3Z",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "LejKHkdRPY82C2xQnkiXC5s7vANmM5h4Yv",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "MWHmzifCWdpcPttxNUadTBr4xXsQbPU8wc",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "MMYZuLzGgWR8tbBZu3wWWG6ZRP4QTSAhbJ",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "MH2ft7xentAu889VHK6aoY1myNWEKYzUrX",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "MGMjtrrBPYaHHSmagsTQ8Evto9QwJXARek",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "33A1MdgK12S2yd5A6xSqCiahuQ4E2QYK3b",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "31xsQEBuJjBpnBDHkbSvywwy5pTAYnFkzt",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "3HAa9cwhxW2BRrtjzkbWDEaebXeqBYHcnH",
+   "type": "p2sh"
+  },
+  {
+   "coin": "LTC",
+   "address": "3DfPk6QzuLCUVpKq19BvnzunranEhJ58bU",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "DMjH56USiKHFGEHJ8oYdCpnxmtheAKdytz",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "DNtLTzeRzux4H1QJecTD6v7m2fA6poCLFr",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "DAjZmp62eTQxt2JFWYUdtTNU3LiBqAkGxu",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "DKqM4VqZ7owPbN8Bz1tACTGu7s8dEACiuJ",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "9wRHLerqbSsU92ncFdAAzCyHy2ENqrF19K",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "A37bUPAMnM4GMeLMvFD3P2XPnyHw3GxkGa",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "9y6kuxxrHbefopfCVtvBvYtH3tX3A4srXb",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DOGE",
+   "address": "9xgqaJEhLm9o4g8Vrh3rLyhRAtKVqVhQF4",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "DJtHAUgRaQpPT31CrnbFsMT3cwJD1GCtNV",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "DBAn2NY7e4DNTj4jQ8QRQca8th4G7NtUDu",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "DLZugFgaLkoUA7Tekb2T9k3DvB5icwPfEU",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "DBpC9o4okHkd8k2BrHeTajEvKhPJMndKuQ",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "Se53kfZzT4kJWt2GxYuXr7D2kqitQFdFfz",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "Sb25VSJ5idxjZnj6MzTL7bWVBKjoJvV7yV",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "ScgX5JevZQ7o7wvMCT9RBcy8AEMVHPP9xT",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "Sb927mrT5W5YhBvsYpVY5PtKfVVTZnXveq",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "3BtPSsSKUyy1xEpzKMKDGbF8b39AxA4BZL",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "3EHt6uctXatJ9Dmdq2F7XTBsTCxQY4qMJr",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "34PgkZ2dKhHCZPQetp154uytfFuiu47vDv",
+   "type": "p2sh"
+  },
+  {
+   "coin": "DGB",
+   "address": "33bXEcYWbxnsb6yQrAvwbY743A2aCDy9it",
+   "type": "p2sh"
+  },
+  {
+   "coin": "RVN",
+   "address": "REoGa64gAYKuf9bnTtSF9imxKNeY2mgr54",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "RVN",
+   "address": "RVKUTsnD2ChiRpJhbXss3MWrsTxm2bGJms",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "RVN",
+   "address": "RHwuvqtKEwAXh66rviBC7BRbiSDW2ffMiv",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "RVN",
+   "address": "RSnJNgmaV3BSWXqEKcHbdTjpHyAz5FFCug",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "RVN",
+   "address": "r7zLzKq6kZ3W4GeFdkoPDHBskmT4jV8UnS",
+   "type": "p2sh"
+  },
+  {
+   "coin": "RVN",
+   "address": "rLe6toNxbkVndYTAeqcd7M4Q16jY82wGYr",
+   "type": "p2sh"
+  },
+  {
+   "coin": "RVN",
+   "address": "rQajNbzXWw3v9gnwyW2Y8YpkmUFA2TnFDu",
+   "type": "p2sh"
+  },
+  {
+   "coin": "RVN",
+   "address": "rJea4xRMGcqjFhPu3N7U7uEf6KYorSpMwT",
+   "type": "p2sh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qv7xjhqzph695da3g9d8p0s5hwaw9wzf48fvcp9",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1q8rcc250k9um5s2lmx8kur2uuy4nn9m9x9f35hy8yf6z7uqdqgmdsh4cr3u",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1plmuzyrd4xmllp5jr9r8qh5latrhrwfphac93l8sqdfct5658vf4s9hagsk",
+   "type": "p2tr"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qvxs32rvh9c5nmzplhus55nmx0amt746cwydaxh",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qycnah87yhnfwv4tpz4ssq9qsyzgjl07s6d4q5afnjjx2sufspfdq2hn0uz",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1pecz0ekfcrm522s6mau63gpdflstr7eq0cyzhh9sc74pkkak35mmqxwjuze",
+   "type": "p2tr"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qalr6za7jajld0ep7xw2ygm2wgkmhl8zyx5cg4c",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1q9r34ltcrhnyuamad6r7exfu5gmyvzhqzsl5j38g2jl7jszfn93zsqteukf",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1pe059wc7k55629q5dpeh0arqj2q7a9yyg8kr9zcf7t60fg4jhpe4qfeh8ty",
+   "type": "p2tr"
+  },
+  {
+   "coin": "BTC",
+   "address": "BC1Q3ED3W0AN5WD8KC478XC58AAK423J8RXD6EYFLS",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qdzs7hcnz5yp7fhpy64yezactv8cw5qj9632acd",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qun8fnzaywj4evmu7p6zprt2kl7y3a6pjehdj0qamc80vrx4t6jqsfke4nl",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1phxuhhf6g79w8a0t55p5k6gj35saggur23e3pc9gvar92k65aekkqnwjtr2",
+   "type": "p2tr"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qvdf4damk0mvv4w40f89ungypw89c8qg6366t99",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qt4wnq7hdekq73qc63lnxkty87znlx053uffy5z9fr3zpeucg6v4szfhf94",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1px2527hcuf842ymd2apwt34twuxyakw2zwmcr7nawm05gnj7d4ncsq709c4",
+   "type": "p2tr"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qquf5tfxkzcs8mpyvn4ae3heeu25v8nc5hzdtta",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1q4ee7fzu4mdvkw226fk8rttyg2m6y86yy68qehuz6cs2wl9nhj36sj5axk9",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1ppmm7pyuzsytm69lyscjl777f206wpk87efd4alu0mjttvja2sp9qsczgxw",
+   "type": "p2tr"
+  },
+  {
+   "coin": "LTC",
+   "address": "LTC1QJWVDK6A4EWLNZ5F2A65HYSMVY7S2N3A3KVH6GV",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qwudnrm9nutv0hr6ns0lupzfpcnvdrtfzat0uk6",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qph4357meehjs7xltuh0ngtz4ny8th0aqx56tr6fctq324su0wers40l2r5",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1psndlghlc38z6gkwfkh2np5afju2dhj29jtp9yv68zu79d5ajdnxqtntd9l",
+   "type": "p2tr"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qvqwzm755dmp2zynkw8dz4hr6y8dlww5w8xph6u",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qwazs4ssc267rrkt27lyp6tf4k986n5r5t4v5y28cdpumzgaajt7sn9n986",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1p57c6f9d5k7v539jl4m4cmj8hal9zrqzrgrmjv072hxng5030ezysy2ghj5",
+   "type": "p2tr"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qwpcxmmazpw0ew4h9nxat9chvl3xhqe88t2s83s",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qalzpa5hhmqzvlsv7c5tsdhswlc85az4fugdrql7t67mc3gn4m2wsg7u4v3",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1pd52f2cvahmzl6n65um42mtruz397ew8xx66cf73pwrpaxn0fcmqqclg22v",
+   "type": "p2tr"
+  },
+  {
+   "coin": "DGB",
+   "address": "DGB1QSH6P3586NHD8QZTTR9R0ZDJFRT400DCPJ8FK3P",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs194h7npg6tza9ngd5tmlnetpa5nr4j5x77d0u60287vf3kxn72ga8r79jwjgkj555t7gmkh7m4l5",
+   "type": "sapling"
+  },
+  {
+   "coin": "ARRR",
+   "address": "pirate1udcxafmnk8f73nqvl0z27vmfrvdrg494pt6tgceg08f2vphlr8n99ke6l02kfrryrljhy74zup3",
+   "type": "ironwood"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs1ufrdv0wldxnyf03nnv298t8m355262dljc8d5m8552jn042wxrjwpsyfjry79n4d48yfj65ucr3",
+   "type": "sapling"
+  },
+  {
+   "coin": "ARRR",
+   "address": "pirate1aw2e9eqlrkjfm9zawzk6hmlvcv6ru2vn0valuadgyjq09upl5ead4pcj2syart7f7y9nv6jg0j7",
+   "type": "ironwood"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs1896hxum8c8k8xdk02s36pk3ap8pjfeal4mp0yw65v65lafrzrxpq4f78quw3k0pqdnc85v9jgyx",
+   "type": "sapling"
+  },
+  {
+   "coin": "ARRR",
+   "address": "pirate1kw8c0hhyyfxcpf46v8t6gxmh0fecj4dscp4d8n808tf3kl4wjcxegnmkcshrayesu2wayzprsu2",
+   "type": "ironwood"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs16ctggvhp7ewdjgllfmss8l3gfkdzlrejd3pgga7g67zjfadnfzzzerugdxnezdnv0xhlck9p976",
+   "type": "sapling"
+  },
+  {
+   "coin": "ARRR",
+   "address": "pirate1hrw8lxmya8zqffutdr8m6dskhylwgemdmlk970chhdkcuvdp2hqmwhngrjpd6h27wp3c5vc3rp8",
+   "type": "ironwood"
+  },
+  {
+   "coin": "BTC",
+   "address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+   "type": "p2pkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4",
+   "type": "p2wpkh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+   "type": "p2wsh"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",
+   "type": "p2tr"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs14sk0j58tl0pp3geamszpyc376em6uuvrezhsr2zuxmnefryx6nptjwl7rydtr9rdn73e6da36gv",
+   "type": "sapling"
+  }
+ ],
+ "invalid": [
+  {
+   "coin": "BTC",
+   "address": "bc1qk5wdzurgfp2mclxrzxh8gn7fk58wguyg0aywsq",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qntw2m56gk7qxnd58asf7utl4jwn5rfq8wxuz9m",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1pe6vjr8zr795l95z6x2tfg68ngs0x0hxnmu2l2c8u9l6sfpg6v8fsugmyun",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qkmw4nlh53ytydajaluf39r2w7eftc4tfrlzupuxu4v5ea0",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1ql39xjfxmt3nu0vusq7addemxmuxc6tfsz676tq",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1qwfr9lcmkd826y9z5hzns8zds7rc6698p3dvq26",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1pfq3ldlnwgfu4x7ptt297zh3wprzzctnycm4xjttwuw6yfghwfmtszknvs0",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "LTC",
+   "address": "ltc1q32jy8ewcsjhmkpuuzvztg2jcu0chz5q7vj5m8pv6p9h560",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qtsme9cwhwt9es88vgd2dvq2lw59yxa3n6fzvyq",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1qnh4mmmsl3sfqjljgku8hqa8r8dcfr5sggz3d5d",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1pqufky74hsjr8kdcjaqy665v2gjgz3vf6swnwymcxnpn0nsnvuxdsk9gg23",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "DGB",
+   "address": "dgb1q3fxpm7evweh5c2emk3v0rk7zyt63eqwn34h9uuudkx0qpp",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs1mn89f86ecmstauk56z7tsk2j5tv7dpympfsgan2gdesuj5t73k9ldrrq2mtyfa8fu3fqh2lm7s",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "ARRR",
+   "address": "ztestsapling14t7wy5lfgjktpzufnavppw0kwrgz37y2d4ch9g40249c246dunnz8cmr84pru4rlw4g87d8x5cg",
+   "reason": "NETWORK"
+  },
+  {
+   "coin": "ARRR",
+   "address": "zs1z5jd7w685hfkq3l97qx3sc07v7pfrnrxgnxg8w9hkeknt680ftjpsqp92th8zus8seuqzadm9cy",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "ARRR",
+   "address": "RQ6fb1kUnLA3Ft5i2HjwP8Bk1kzDzrBjrM",
+   "reason": "FORMAT"
+  },
+  {
+   "coin": "BTC",
+   "address": "LYMzvm1nmAHbjMHFtwEgFFc32rTqxiSLUL",
+   "reason": "NETWORK"
+  },
+  {
+   "coin": "LTC",
+   "address": "1KZWjvckjCBx7EnDgTPR3RgV4sUthNH8r9",
+   "reason": "NETWORK"
+  },
+  {
+   "coin": "RVN",
+   "address": "DRG45jNpincvChXp9BAmL7T3S9gkDcGhuY",
+   "reason": "NETWORK"
+  },
+  {
+   "coin": "QORT",
+   "address": "AWxSKQpjJEdQTdh4cFVSc1SUqfLsGQvKXV",
+   "reason": "NETWORK"
+  },
+  {
+   "coin": "QORT",
+   "address": "2nEDYUDcnU74iAAEa2yoad65rNVC15UP6Ufo",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "BTC",
+   "address": "tb1qseuuqal55ch768rj4u9q4d5hh2skct8whjdvnv",
+   "reason": "FORMAT"
+  },
+  {
+   "coin": "LTC",
+   "address": "bc1qrm24s5r45ecrklz7np2g5fcl5m6cr50kczjpxy",
+   "reason": "FORMAT"
+  },
+  {
+   "coin": "BTC",
+   "address": "ltc1qr89nqvr6qfrte736x5layg4ms89jnuk8pwy4uz",
+   "reason": "FORMAT"
+  },
+  {
+   "coin": "QORT",
+   "address": "",
+   "reason": "EMPTY"
+  },
+  {
+   "coin": "BTC",
+   "address": "",
+   "reason": "EMPTY"
+  },
+  {
+   "coin": "DOGE",
+   "address": "",
+   "reason": "EMPTY"
+  },
+  {
+   "coin": "BTC",
+   "address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfN0",
+   "reason": "FORMAT"
+  },
+  {
+   "coin": "QORT",
+   "address": "QfZtSTSJLcnY5BwFuzHrsmZxoUL5LCcQBj",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "BTC",
+   "address": "1GghZd6s2m5b5Wc5iN64RfGG5rc6fhQLuF",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "LTC",
+   "address": "LVEZ2kWNasA6F7DUvkhd9VK5NN6Cgz8fsi",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "DOGE",
+   "address": "DMzuHzu1k4jyhNAiuKWmtVRygqoAvtiiFj",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "DGB",
+   "address": "DGPhBPh4wFS11jUkw8H2Vd7RQBQTYiimFm",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "RVN",
+   "address": "RGdLi9MSSYQshGMgx2YBVeupwU7wXZpdVU",
+   "reason": "CHECKSUM_OR_NETWORK"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "BTC",
+   "address": "BC1QR508D6QEJXTDG4Y5R3ZARVARYV98GJ9P",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1zw508d6qejxtdg4y5r3zarvaryvqyzf3du",
+   "reason": "LENGTH"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd",
+   "reason": "CHECKSUM"
+  },
+  {
+   "coin": "BTC",
+   "address": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3T4",
+   "reason": "CHECKSUM"
+  }
+ ]
+}
