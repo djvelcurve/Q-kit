@@ -5,6 +5,8 @@
  *   - The challenge library is published by a group admin as `<prefix>-library` (service DOCUMENT), encrypted for the
  *     Challenges group. Without one the built-in library below applies. A week resolves to a frozen snapshot, then the
  *     admin's plan, then the rotation through the active challenges (categories interleaved).
+ *   - Next to it the admin publishes the same library unencrypted as `<prefix>-library-public`, so non-members can see
+ *     the week's challenge too (Fascicle shows it to everyone; logging stays with token holders).
  *   - Each member's result is ONE document per week, `<prefix>-cr-<week>`, encrypted for the same group:
  *     { v:1, week, cid, value, note, ts }. `value` is the week's total, so logging more means publishing a new total.
  * Taking part needs the club token and membership in the group (only members can decrypt).
@@ -202,17 +204,16 @@
       return typeof r === 'string' ? r : (r && r.data64) || null;
     }
   }
-  /* Read a document encrypted for the group. null when it does not exist. A first failure retries with a fresh key cache
-   * (the UI may not have loaded the group key yet). */
+  /* Read a document encrypted for the group. null when it does not exist. (K.crypto fetches a missing group key.) */
   async function readGroupDoc(name, identifier, o) {
     var c = cfg(o), data = await fetch64(name, identifier, c);
     if (!data) return null;
-    var out;
-    try { out = await K.crypto.decryptFromGroup(c.groupId, data, false); }
-    catch (e) { out = await K.crypto.decryptFromGroup(c.groupId, data, false, { refreshCache: true }); }
-    return JSON.parse(U.utf8b64(typeof out === 'string' ? out : (out && out.data64) || ''));
+    return JSON.parse(U.utf8b64(await K.crypto.decryptFromGroup(c.groupId, data, false)));
   }
-
+  async function readPlainDoc(name, identifier, o) {
+    var data = await fetch64(name, identifier, cfg(o));
+    return data ? JSON.parse(U.utf8b64(data)) : null;
+  }
   async function adminNames(o) {
     var c = cfg(o), r = await B.api('/groups/members/' + c.groupId + '?onlyAdmins=true&limit=0');
     if (!r || !Array.isArray(r.members)) throw K.error('INVALID', 'Unexpected group answer');
@@ -223,18 +224,32 @@
     return Array.from(new Set([].concat.apply([], lists)));
   }
 
+  function publicId(o) { return cfg(o).prefix + '-library-public'; }
+  async function newestByAdmins(id, admins, c) {
+    return (await K.qdn.search({ service: c.service, identifier: id, prefix: false, names: admins, limit: 20 }))
+      .filter(function (r) { return r.identifier === id && admins.indexOf(r.name) >= 0; })
+      .sort(function (a, b) { return (b.updated || b.created || 0) - (a.updated || a.created || 0); });
+  }
+
   /* The club's library: { lib, source: 'club' | 'builtin', by? }. Falls back to the built-in one only when the club has
-   * not published any; a published library that cannot be read is an error (its weeks may differ). */
+   * not published any; a published library that cannot be read is an error (its weeks may differ). Members only. */
   async function library(o) {
     var c = cfg(o), id = c.prefix + '-library', admins = await adminNames(c);
     if (!admins.length) return { lib: builtin(), source: 'builtin' };
-    var found = (await K.qdn.search({ service: c.service, identifier: id, prefix: false, names: admins, limit: 20 }))
-      .filter(function (r) { return r.identifier === id && admins.indexOf(r.name) >= 0; })
-      .sort(function (a, b) { return (b.updated || b.created || 0) - (a.updated || a.created || 0); });
+    var found = await newestByAdmins(id, admins, c);
     for (var i = 0; i < found.length; i++) {
       try { return { lib: normLib(await readGroupDoc(found[i].name, id, c)), source: 'club', by: found[i].name }; } catch (e) { /* next */ }
     }
     if (found.length) throw K.error('UNAVAILABLE', 'The club library could not be read');
+    return { lib: builtin(), source: 'builtin' };
+  }
+  /* The unencrypted copy for everyone: { lib, source: 'public' | 'builtin' }. Built-in when the club has none (yet). */
+  async function publicLibrary(o) {
+    var c = cfg(o), id = publicId(c), admins = await adminNames(c);
+    var found = admins.length ? await newestByAdmins(id, admins, c) : [];
+    for (var i = 0; i < found.length; i++) {
+      try { return { lib: normLib(await readPlainDoc(found[i].name, id, c)), source: 'public', by: found[i].name }; } catch (e) { /* next */ }
+    }
     return { lib: builtin(), source: 'builtin' };
   }
 
@@ -255,25 +270,35 @@
     var data64 = await K.crypto.encryptForGroup(c.groupId, body, false, { refreshCache: true });
     if (typeof data64 !== 'string' || !data64.length) throw K.error('INVALID', 'Encryption returned nothing');
     var send = c.request || function (p) { return B.request(p); };
-    await send({ action: 'PUBLISH_QDN_RESOURCE', name: name, service: c.service, identifier: resultId(ch.week, c), data64: data64 });
+    var res = await send({ action: 'PUBLISH_QDN_RESOURCE', name: name, service: c.service, identifier: resultId(ch.week, c), data64: data64 });
+    // Some UIs answer a failed publish instead of rejecting it; an app's own request function may pass that through.
+    if (res === false || res == null) throw K.error('REJECTED', 'Publishing was not confirmed');
+    if (typeof res === 'object' && res.error) throw K.error('REJECTED', String(res.error.message || res.error));
     return { week: body.week, cid: body.cid, value: body.value, note: body.note, ts: body.ts };
   }
 
-  /* Everything an app needs for a small challenge card, in one call.
-   * { state: 'notoken' | 'nomember' | 'ok', tokens, ch?, result?, resultError?, daysLeft } – 'ok' with resultError means
-   * the own total could not be read, so nothing should be added on top of it. */
+  /* Everything an app needs for a small challenge card, in one call. Everyone gets the week's challenge:
+   * { state: 'ok' | 'notoken' | 'nomember', canLog, tokens, ch, source, result?, resultError?, libError?, daysLeft }
+   * Only 'ok' (token + Challenges group) can log. With resultError the own total could not be read, so nothing should
+   * be added on top of it. address may be empty (no account yet): then the state is 'notoken'. */
   async function overview(address, name, lang, o) {
-    var m = await membership(address, o);
-    var base = { tokens: m.tokens, daysLeft: daysLeft() };
-    if (m.tokens < cfg(o).minTokens) return Object.assign(base, { state: 'notoken' });
-    if (!m.member) return Object.assign(base, { state: 'nomember' });
-    var L = await library(o), ch = challenge(L.lib, week().key, lang);
-    if (!ch) return Object.assign(base, { state: 'ok', ch: null });
-    var out = Object.assign(base, { state: 'ok', ch: ch, source: L.source, result: null });
-    if (name) { try { out.result = await myResult(name, ch, o); } catch (e) { out.resultError = e; } }
+    var c = cfg(o), m = address ? await membership(address, c) : { tokens: 0, member: false, ok: false };
+    var state = m.ok ? 'ok' : m.tokens >= c.minTokens ? 'nomember' : 'notoken';
+    var out = { state: state, canLog: m.ok, tokens: m.tokens, daysLeft: daysLeft(), result: null };
+    var L = null;
+    if (m.ok) { try { L = await library(c); } catch (e) { out.libError = e; } }
+    if (!L) L = await publicLibrary(c);
+    out.source = L.source;
+    out.ch = challenge(L.lib, week().key, lang);
+    // Members whose copy of the club library failed still log against the public copy (same library). Against the
+    // built-in fallback they do not: the club's week may differ.
+    if (m.ok && out.libError && L.source !== 'public') out.resultError = out.libError;
+    else if (m.ok && out.ch && name) { try { out.result = await myResult(name, out.ch, c); } catch (e) { out.resultError = e; } }
     return out;
   }
 
+  /* The links an app needs around the challenge (open them with OPEN_NEW_TAB). */
+  function buyLink(o) { return 'qortal://APP/Q-Assets/trade/' + cfg(o).assetId; }
   function appLink(o) { return 'qortal://APP/' + encodeURIComponent(cfg(o).app); }
 
   K.fitclub = {
@@ -282,6 +307,7 @@
     builtin: builtin, normLib: normLib, rotation: rotation, resolve: resolve, challenge: challenge,
     resultId: resultId, normResult: normResult, step: step, addTo: addTo,
     membership: membership, adminNames: adminNames, readGroupDoc: readGroupDoc, library: library,
-    myResult: myResult, saveResult: saveResult, overview: overview, appLink: appLink, _raw: function () { return clone(RAW); }
+    myResult: myResult, saveResult: saveResult, overview: overview, appLink: appLink, buyLink: buyLink,
+    publicId: publicId, publicLibrary: publicLibrary, _raw: function () { return clone(RAW); }
   };
 })(QKit);

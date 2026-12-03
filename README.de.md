@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.6.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.7.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -60,9 +60,9 @@ const mode = await QKit.init({
 | `qdn` | `ident`, `search`, `fetch`, `read` (mit Validierung), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (mit `memo` für ARRR) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail an einen Namen – Q-Chat aus Q-Apps geht unbestätigt raus und erreicht Reticulum-Q-Chat nicht), `link`, `openTab`, `openUser` |
-| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (Option `refreshCache`) |
+| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (Option `refreshCache`; einen Gruppenschlüssel, den die Oberfläche noch nicht laden konnte – typisch in Qortal Go –, holt es einmal nach und wiederholt die Anfrage), `prepareGroupKey`, `isKeyDownloadError`; Gruppen-Ergebnisse werden auf Base64 geprüft |
 | `music` | Playlisten, die Qadence, Q-Music und Ear-Bump lesen: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; Abspielen großer Dateien: `ready` (wartet, solange der Knoten vorankommt), `play` (mit Rückfall bei falschem Content-Type), `mimeFix`, `blobUrl`; `resumer` (merkt sich lokal die Stelle in langen Songs, z. B. DJ-Mixen); `qadenceLibrary` (private Qadence-Playlisten und Likes des Nutzers); gemeinsam hören: `jamState`, `jamEncode`, `jamDecode`, `jamPosition` – ein offenes Objekt (Song, Stelle, Zeitpunkt), heute als Mithören-Link, später über einen Echtzeit-Kanal |
-| `fitclub` | Die Wochen-Challenge des Fitness Clubs für andere Apps: `week`, `challenge` (Snapshot → Plan → Rotation, identisch zum Club), `normLib`, `builtin`, `membership` (Token- und Gruppenprüfung), `library`, `myResult`, `saveResult` (neuer Wochenstand, verschlüsselt für die Challenges-Gruppe; Option `request` für Apps mit eigener Dialog-Warteschlange), `overview` (alles für eine kleine Karte in einem Aufruf), `addTo`, `step`, `appLink` |
+| `fitclub` | Die Wochen-Challenge des Fitness Clubs für andere Apps: `week`, `challenge` (Snapshot → Plan → Rotation, identisch zum Club), `normLib`, `builtin`, `membership` (Token- und Gruppenprüfung), `library` (Mitglieder), `publicLibrary` (die unverschlüsselte Kopie `<prefix>-library-public` des Clubs, für alle), `myResult`, `saveResult` (neuer Wochenstand, verschlüsselt für die Challenges-Gruppe; Option `request` für Apps mit eigener Dialog-Warteschlange – eine mit Fehler beantwortete Veröffentlichung wird abgelehnt), `overview` (alles für eine kleine Karte in einem Aufruf, die Wochen-Challenge für alle, `canLog` nur für Mitglieder), `addTo`, `step`, `appLink`, `buyLink` |
 | `vault` | Private Daten auf dem eigenen Namen, verschlüsselt für den eigenen Schlüssel (DOCUMENT_PRIVATE): `save`, `load` (JSON, Text oder `raw` base64), `info` – Sicherungen, die jedes Gerät erkennt |
 | `i18n` | `load`, `t`, `setLang`, `follow` (wieder der UI-Sprache folgen), `following`, `apply` (`data-i18n`, `data-i18n-attr`); `browserLang: false` in der Konfiguration ignoriert die Browsersprache |
 | `theme` | `init`, `set`, `toggle` → `<html data-theme>` |

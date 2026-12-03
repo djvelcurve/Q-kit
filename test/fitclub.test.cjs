@@ -6,25 +6,32 @@ const path = require('node:path');
 const { load, fakeFetch } = require('./helpers.cjs');
 
 const ME = 'Qme', ADMIN = 'Qadmin';
-const enc = (o) => 'grp:' + Buffer.from(JSON.stringify(o)).toString('base64');
+const enc = (o) => 'GRP' + Buffer.from(JSON.stringify(o)).toString('base64');
+const plain = (o) => Buffer.from(JSON.stringify(o)).toString('base64');
 // Group "encryption" of the fake UI: prefix + base64; decrypt hands back the base64 like the Hub does.
 const bridge = (log, extra = {}) => async (p) => {
   log.push(p);
   if (extra[p.action]) return extra[p.action](p);
-  if (p.action === 'ENCRYPT_QORTAL_GROUP_DATA') return 'grp:' + p.data64;
-  if (p.action === 'DECRYPT_QORTAL_GROUP_DATA') { if (!String(p.data64).startsWith('grp:')) throw new Error('bad'); return String(p.data64).slice(4); }
+  if (p.action === 'ENCRYPT_QORTAL_GROUP_DATA') return 'GRP' + p.data64;
+  if (p.action === 'DECRYPT_QORTAL_GROUP_DATA') { if (!String(p.data64).startsWith('GRP')) throw new Error('bad'); return String(p.data64).slice(3); }
   if (p.action === 'PUBLISH_QDN_RESOURCE') return { signature: 'sig' };
   throw new Error('unexpected ' + p.action);
 };
-function node({ tokens = 1, member = true, library = null, result = null } = {}) {
+function node({ tokens = 1, member = true, library = null, result = null, pub = null, extra = {} } = {}) {
   return fakeFetch({
     '/assets/balances': tokens ? [{ address: ME, assetId: 18, assetName: 'Fitness Club', balance: tokens }] : [],
     '/groups/member/': member ? [{ groupId: 868 }, { groupId: 869 }] : [{ groupId: 868 }],
     '/groups/members/869': { members: [{ member: ADMIN, isAdmin: true }] },
     '/names/address/': [{ name: 'ClubAdmin' }],
-    '/arbitrary/resources/search': library ? [{ name: 'ClubAdmin', service: 'DOCUMENT', identifier: 'fitnessclub-library', updated: 5 }] : [],
+    '/arbitrary/resources/search': (u) => {
+      if (u.includes('identifier=fitnessclub-library-public')) return pub ? [{ name: 'ClubAdmin', service: 'DOCUMENT', identifier: 'fitnessclub-library-public', updated: 6 }] : [];
+      if (u.includes('identifier=symmetric-qchat-group-869')) return [{ name: 'ClubAdmin', service: 'DOCUMENT_PRIVATE', identifier: 'symmetric-qchat-group-869', updated: 1 }];
+      return library ? [{ name: 'ClubAdmin', service: 'DOCUMENT', identifier: 'fitnessclub-library', updated: 5 }] : [];
+    },
+    '/arbitrary/DOCUMENT/ClubAdmin/fitnessclub-library-public': pub ? plain(pub) : 404,
     '/arbitrary/DOCUMENT/ClubAdmin/fitnessclub-library': library ? enc(library) : 404,
-    '/arbitrary/DOCUMENT/Me/fitnessclub-cr-': (p) => (result ? enc(result) : 404)
+    '/arbitrary/DOCUMENT/Me/fitnessclub-cr-': (p) => (result ? enc(result) : 404),
+    ...extra
   });
 }
 
@@ -110,7 +117,7 @@ test('overview reads the club library and the own total; saveResult publishes th
   assert.equal(queued.length, 1, 'publish goes through the app\'s own queue');
   assert.equal(queued[0].identifier, 'fitnessclub-cr-' + wk);
   assert.equal(queued[0].service, 'DOCUMENT');
-  const body = JSON.parse(Buffer.from(queued[0].data64.slice(4), 'base64').toString());
+  const body = JSON.parse(Buffer.from(queued[0].data64.slice(3), 'base64').toString());
   assert.deepEqual({ ...body, ts: 0 }, { v: 1, week: wk, cid: 'club-1', value: 160, note: 'n', ts: 0 });
   assert.equal(log.find(p => p.action === 'ENCRYPT_QORTAL_GROUP_DATA').groupId, 869);
 });
@@ -128,4 +135,64 @@ test('a published library that cannot be read is an error, not the built-in fall
   const K = load({ bridge: bridge([], { DECRYPT_QORTAL_GROUP_DATA: async () => { throw new Error('no key'); } }), fetch: node({ library: { challenges: [] } }) });
   await K.bridge.detect();
   await assert.rejects(K.fitclub.library(), { code: 'UNAVAILABLE' });
+});
+
+const PUB = { challenges: [{ id: 'pub-1', unit: 'km', target: 20, cat: 'e', t: { en: ['20 km on foot', ''], de: ['20 km zu Fuß', 'Gehen zählt.'] } }] };
+
+test('a publish answered with an error (instead of rejected) is a failure, also through an app\'s own request function', async () => {
+  const wk = load().fitclub.week().key;
+  const K = load({ bridge: bridge([]), fetch: node({ library: { challenges: [{ id: 'c', unit: 'reps', target: 10, cat: 's', t: { en: ['C', ''] } }] } }) });
+  await K.bridge.detect();
+  const ch = { id: 'c', week: wk, unit: 'reps', target: 10 };
+  await assert.rejects(K.fitclub.saveResult('Me', ch, 5, '', { request: async () => ({ error: 'Insufficient balance' }) }), { code: 'REJECTED', message: /Insufficient balance/ });
+  await assert.rejects(K.fitclub.saveResult('Me', ch, 5, '', { request: async () => false }), { code: 'REJECTED' });
+  await assert.rejects(K.fitclub.saveResult('Me', ch, 5, '', { request: async () => undefined }), { code: 'REJECTED' });
+});
+
+test('everyone sees the week: without token the public copy decides, no group requests, no decryption', async () => {
+  const log = [];
+  const f = node({ tokens: 0, pub: PUB });
+  const K = load({ bridge: bridge(log), fetch: f });
+  await K.bridge.detect();
+  const o = await K.fitclub.overview(ME, 'Me', 'de');
+  assert.equal(o.state, 'notoken'); assert.equal(o.canLog, false);
+  assert.equal(o.source, 'public'); assert.equal(o.ch.title, '20 km zu Fuß'); assert.equal(o.result, null);
+  assert.ok(!log.some(p => /DECRYPT|ENCRYPT/.test(p.action)));
+  // no account at all: still the challenge
+  const o2 = await K.fitclub.overview('', null, 'en');
+  assert.equal(o2.state, 'notoken'); assert.equal(o2.ch.id, 'pub-1');
+  // no public copy yet: built-in rotation
+  const K3 = load({ bridge: bridge([]), fetch: node({ tokens: 0 }) }); await K3.bridge.detect();
+  const o3 = await K3.fitclub.overview(ME, 'Me', 'en');
+  assert.equal(o3.source, 'builtin'); assert.ok(o3.ch.title);
+});
+
+test('token without the group: nomember with the public challenge', async () => {
+  const K = load({ bridge: bridge([]), fetch: node({ member: false, pub: PUB }) });
+  await K.bridge.detect();
+  const o = await K.fitclub.overview(ME, 'Me', 'en');
+  assert.equal(o.state, 'nomember'); assert.equal(o.canLog, false); assert.equal(o.ch.id, 'pub-1');
+});
+
+test('Qortal Go key download error: fetch the group key, then retry with refreshCache', async () => {
+  const log = [];
+  let first = true;
+  const K = load({ bridge: bridge(log, {
+    ENCRYPT_QORTAL_GROUP_DATA: async (p) => { if (first) { first = false; const e = new Error("Failed to execute 'atob': The string contains invalid characters."); e.name = 'InvalidCharacterError'; throw e; } return 'GRP' + p.data64; },
+    GET_QDN_RESOURCE_STATUS: async () => ({ status: 'READY' }),
+    FETCH_QDN_RESOURCE: async () => 'cW9ydGFsR3JvdXBFbmNyeXB0ZWREYXRh'
+  }), fetch: node({ extra: { '/groups/members/869': { members: [{ member: ADMIN, isAdmin: true, primaryName: 'ClubAdmin' }] } } }) });
+  await K.bridge.detect();
+  const out = await K.crypto.encryptForGroup(869, { a: 1 }, false);
+  assert.ok(out.startsWith('GRP'));
+  const acts = log.map(p => p.action);
+  assert.deepEqual(acts, ['ENCRYPT_QORTAL_GROUP_DATA', 'GET_QDN_RESOURCE_STATUS', 'FETCH_QDN_RESOURCE', 'ENCRYPT_QORTAL_GROUP_DATA']);
+  assert.equal(log[1].identifier, 'symmetric-qchat-group-869'); assert.equal(log[1].name, 'ClubAdmin');
+  assert.equal(log[3].refreshCache, true);
+});
+
+test('encryption answering something that is not base64 is an error, not data to publish', async () => {
+  const K = load({ bridge: bridge([], { ENCRYPT_QORTAL_GROUP_DATA: async () => 'Error: group key missing' }), fetch: node() });
+  await K.bridge.detect();
+  await assert.rejects(K.crypto.encryptForGroup(869, { a: 1 }, false), { code: 'INVALID' });
 });

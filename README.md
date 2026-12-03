@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.6.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.7.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -61,9 +61,9 @@ const mode = await QKit.init({
 | `qdn` | `ident`, `search`, `fetch`, `read` (with validation), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (with `memo` for ARRR) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail to a name – Q-Chat from Q-Apps is sent without confirmation and does not reach Reticulum Q-Chat), `link`, `openTab`, `openUser` |
-| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (option `refreshCache`) |
+| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (option `refreshCache`; a group key the UI could not download yet – typical in Qortal Go – is fetched once and the request retried), `prepareGroupKey`, `isKeyDownloadError`; group results are checked to be base64 |
 | `music` | Playlists readable by Qadence, Q-Music and Ear-Bump: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; playing large files: `ready` (waits as long as the node makes progress), `play` (with fallback for a wrong content type), `mimeFix`, `blobUrl`; `resumer` (remembers the position in long tracks such as DJ mixes, locally); `qadenceLibrary` (the user's private Qadence playlists and likes); listening together: `jamState`, `jamEncode`, `jamDecode`, `jamPosition` – one open object (song, position, moment) that travels as a listen-along link today and over a real-time channel later |
-| `fitclub` | The Fitness Club weekly challenge for other apps: `week`, `challenge` (snapshot → plan → rotation, identical to the club), `normLib`, `builtin`, `membership` (token and group check), `library`, `myResult`, `saveResult` (new weekly total, encrypted for the Challenges group; `request` option for apps that queue their dialogs), `overview` (everything for a small card in one call), `addTo`, `step`, `appLink` |
+| `fitclub` | The Fitness Club weekly challenge for other apps: `week`, `challenge` (snapshot → plan → rotation, identical to the club), `normLib`, `builtin`, `membership` (token and group check), `library` (members), `publicLibrary` (the club's unencrypted copy `<prefix>-library-public`, for everyone), `myResult`, `saveResult` (new weekly total, encrypted for the Challenges group; `request` option for apps that queue their dialogs – a publish answered with an error rejects), `overview` (everything for a small card in one call, the week's challenge for everyone, `canLog` only for members), `addTo`, `step`, `appLink`, `buyLink` |
 | `vault` | Private data on the user's own name, encrypted for the own key (DOCUMENT_PRIVATE): `save`, `load` (JSON, text or `raw` base64), `info` – backups that are recognised on every device |
 | `i18n` | `load`, `t`, `setLang`, `follow` (follow the UI language again), `following`, `apply` (`data-i18n`, `data-i18n-attr`); `browserLang: false` in the config ignores the browser language |
 | `theme` | `init`, `set`, `toggle` → `<html data-theme>` |
