@@ -33,7 +33,8 @@ const MODULES = [
   ['ui', ['core']],
   ['next', ['bridge']],
   ['qr', ['core']],
-  ['payreq', ['util', 'pay', 'qr']]
+  ['payreq', ['util', 'pay', 'qr']],
+  ['network', ['bridge']]
 ];
 const DEPS = new Map(MODULES);
 

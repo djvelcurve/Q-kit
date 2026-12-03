@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.7.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.8.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -73,6 +73,7 @@ const mode = await QKit.init({
 | `actions` | `QKit.ACTIONS.list` (123) and `.recent` (27 since September 2026) |
 | `qr` | QR encoder without dependencies: `encode`, `svg`, `toCanvas`, `capacity` (byte mode, UTF-8, version 1–40, level L/M/Q/H) |
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
+| `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 
 ## Common patterns
 
@@ -160,6 +161,27 @@ const mine = await QKit.music.qadenceLibrary();                 // private Qaden
 await QKit.music.publishPlaylist({ id: 'k3', title: 'Leg Day', tracks: pl.tracks, extra: { app: 'my-app' } });
 ```
 
+## Network: the node's view, country level only
+
+```js
+const geo = QKit.network.geo.parse(await (await fetch('ip-country.bin')).arrayBuffer());
+const snap = await QKit.network.read();                 // GET /peers, /peers/known, /blocks/last, /addresses/online/levels
+const view = QKit.network.summarize(snap, geo);         // { countries, continents, totals, block, minters } — no addresses
+const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, digits }] on a hex lattice, unit = 1 cell
+```
+
+- All four endpoints are public reads of Qortal Core; each may fail on its own (gateways, hosted UIs) and the snapshot
+  says which ones answered (`available`). Pass `get` to use your own fetch.
+- IP addresses only exist inside `read()`'s snapshot so that `summarize()` can place them; the summary contains none.
+  Private, loopback and link-local addresses are never placed; host names cannot be resolved and count as unlocated.
+- `geo/ip-country.bin` (~240 KB, ~87 KB gzipped): IPv4 per /16, mixed /16 refined to /20; IPv6 per /24 (coarser), one
+  point per country (centre of its largest land area) and its continent. Data: NRO via
+  [ip-location-db](https://github.com/sapics/ip-location-db) (CC BY 4.0 — show "Country data: NRO (CC BY 4.0)" in the
+  app). Regenerate with `node geo/build-geo.mjs --ip <unpacked @ip-location-db/geo-whois-asn-country> --tools <node_modules>`.
+- `gosper(n)`: base-7 digits of the index pick the cell, with 2+ω as the base in Eisenstein integers — 7 cells form a
+  flower, 7 flowers a bigger one, and no two cells ever overlap. `gosperClusters(n, level)` gives the flower centres for
+  drawing the nested outlines (rotated by `level × 19.1°`).
+
 ## Rules the kit enforces
 
 - `qortalRequest` is looked up as an identifier, not only on `window` (inside the Hub, `window.qortalRequest` is empty).
@@ -171,7 +193,7 @@ await QKit.music.publishPlaylist({ id: 'k3', title: 'Leg Day', tracks: pl.tracks
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 88 tests
+npm test                              # builds qkit.js and runs 104 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies
