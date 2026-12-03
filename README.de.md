@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.4.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.6.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -60,11 +60,13 @@ const mode = await QKit.init({
 | `qdn` | `ident`, `search`, `fetch`, `read` (mit Validierung), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (mit `memo` für ARRR) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail an einen Namen – Q-Chat aus Q-Apps geht unbestätigt raus und erreicht Reticulum-Q-Chat nicht), `link`, `openTab`, `openUser` |
-| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` |
-| `music` | Playlisten, die Qadence, Q-Music und Ear-Bump lesen: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; Abspielen großer Dateien: `ready` (wartet, solange der Knoten vorankommt), `play` (mit Rückfall bei falschem Content-Type), `mimeFix`, `blobUrl`; `resumer` (merkt sich lokal die Stelle in langen Songs, z. B. DJ-Mixen); `qadenceLibrary` (private Qadence-Playlisten und Likes des Nutzers) |
+| `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (Option `refreshCache`) |
+| `music` | Playlisten, die Qadence, Q-Music und Ear-Bump lesen: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; Abspielen großer Dateien: `ready` (wartet, solange der Knoten vorankommt), `play` (mit Rückfall bei falschem Content-Type), `mimeFix`, `blobUrl`; `resumer` (merkt sich lokal die Stelle in langen Songs, z. B. DJ-Mixen); `qadenceLibrary` (private Qadence-Playlisten und Likes des Nutzers); gemeinsam hören: `jamState`, `jamEncode`, `jamDecode`, `jamPosition` – ein offenes Objekt (Song, Stelle, Zeitpunkt), heute als Mithören-Link, später über einen Echtzeit-Kanal |
+| `fitclub` | Die Wochen-Challenge des Fitness Clubs für andere Apps: `week`, `challenge` (Snapshot → Plan → Rotation, identisch zum Club), `normLib`, `builtin`, `membership` (Token- und Gruppenprüfung), `library`, `myResult`, `saveResult` (neuer Wochenstand, verschlüsselt für die Challenges-Gruppe; Option `request` für Apps mit eigener Dialog-Warteschlange), `overview` (alles für eine kleine Karte in einem Aufruf), `addTo`, `step`, `appLink` |
+| `vault` | Private Daten auf dem eigenen Namen, verschlüsselt für den eigenen Schlüssel (DOCUMENT_PRIVATE): `save`, `load` (JSON, Text oder `raw` base64), `info` – Sicherungen, die jedes Gerät erkennt |
 | `i18n` | `load`, `t`, `setLang`, `follow` (wieder der UI-Sprache folgen), `following`, `apply` (`data-i18n`, `data-i18n-attr`); `browserLang: false` in der Konfiguration ignoriert die Browsersprache |
 | `theme` | `init`, `set`, `toggle` → `<html data-theme>` |
-| `ui` | `toast`, `busy`, `errorText` |
+| `ui` | `toast`, `busy`, `errorText`; Dialoge `confirm`, `prompt`, `alert` (mit Promise, Farben über die CSS-Variablen `--qk-dlg-*`) – statt der eingebauten verwenden: Der Desktop-Hub läuft auf Electron, das kein `prompt()` kennt, und abgeschottete Frames können alle drei sperren |
 | `next` | neue Hub-Fähigkeiten: `notify.*`, `saveFile` (Streaming mit Rückfall), `rns.*`, `sessionPermissions`, `call` |
 | `demo` | In-Memory-Node und -UI; `QKit.bridge.demo.seed([...])`, `.handle('ACTION', fn)` |
 | `actions` | `QKit.ACTIONS.list` (123) und `.recent` (27 seit September) |
@@ -98,6 +100,8 @@ el.innerHTML = QKit.payreq.qr(req);                 // SVG; req.warnings z. B. [
 
 // Fehler einheitlich behandeln
 try { ... } catch (e) { QKit.ui.toast(QKit.ui.errorText(e), { type: 'err' }); }  // übersetzt über i18n-Schlüssel err.<CODE>
+if (await QKit.ui.confirm('„Tides“ löschen?', { okLabel: 'Löschen', danger: true })) remove();  // Fokus liegt auf Abbrechen
+const title = await QKit.ui.prompt('Neuer Titel', book.title);  // Text, oder null bei Abbrechen
 
 // Neue Fähigkeit nur nutzen, wenn das UI sie hat
 await QKit.bridge.capabilities();
@@ -167,7 +171,7 @@ await QKit.music.publishPlaylist({ id: 'k3', title: 'Leg Day', tracks: pl.tracks
 
 ```sh
 cd kit
-npm test                              # baut qkit.js und lässt 69 Tests laufen
+npm test                              # baut qkit.js und lässt 88 Tests laufen
 bash test/extra/run.sh                # zusätzlich: QR gegen Referenz-Encoder, echte Scanner, verfälschte Kamerabilder
 python3 test/extra/qr-kasse-ui.py     # Browser-Test der QR-Kasse (Playwright)
 node build.mjs list                   # Module und Abhängigkeiten

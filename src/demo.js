@@ -33,7 +33,7 @@
       var rec = {
         service: r.service, name: r.name, identifier: r.identifier || '',
         data64: r.data64 != null ? r.data64 : U.b64utf8(typeof r.data === 'string' ? r.data : JSON.stringify(r.data)),
-        created: hit ? hit.created : t, updated: hit ? t : null,
+        created: hit ? hit.created : (+r.created > 0 ? +r.created : t), updated: hit ? t : null,   /* created: historische Beispiele */
         metadata: { title: r.title, description: r.description, category: r.category, tags: r.tags }
       };
       if (hit) resources[resources.indexOf(hit)] = rec; else resources.push(rec);

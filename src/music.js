@@ -280,8 +280,57 @@
     };
   }
 
+  /* ---------- Listening together (open format) ----------
+   * One small object describes "this song, at this point, at this moment": { v: 1, app, name, identifier, title,
+   * artist, pos (seconds), at (ms epoch when pos was true), playing, from (sender's name or '') }.
+   * Today it travels as a link (listen-along: the receiver jumps to where the sender is now). A live jam later sends
+   * the same object over a real-time channel (MoQ / private channels in the Hub, see REFERENZ.md) — only the
+   * transport changes, so apps that read the link already speak the jam format.
+   *   var s = QKit.music.jamState({ track, pos: audio.currentTime, playing: !audio.paused, from: me });
+   *   var link = 'qortal://APP/Qadence?jam=' + QKit.music.jamEncode(s);
+   *   var got = QKit.music.jamDecode(param);  // validated object or null
+   *   audio.currentTime = QKit.music.jamPosition(got); // where the sender is *now* */
+  function b64url(s) { return U.b64utf8 ? U.b64utf8(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : ''; }
+  function unb64url(s) {
+    var t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    return U.utf8b64 ? U.utf8b64(t) : '';
+  }
+  function jamState(o) {
+    o = o || {};
+    var r = songRef(o.track || o);
+    if (!r) return null;
+    var pos = Math.max(0, Math.floor(+o.pos || 0));
+    return { v: 1, app: str(o.app, 40) || 'qadence', name: r.name, identifier: r.identifier, title: str(r.title, 120),
+      artist: str(r.artist, 80), pos: pos, at: +o.at || Date.now(), playing: o.playing !== false, from: str(o.from, 40) };
+  }
+  function jamEncode(s) { var j = jamState(s); return j ? b64url(JSON.stringify(j)) : ''; }
+  function jamDecode(param) {
+    if (!param || String(param).length > 2000) return null;
+    var d;
+    try { d = typeof param === 'object' ? param : JSON.parse(unb64url(param)); } catch (e) { return null; }
+    if (!U.isObj(d) || d.v !== 1) return null;
+    var r = songRef(d);
+    if (!r || /[\u0000-\u001f\/]/.test(r.name + r.identifier)) return null;
+    var at = +d.at;
+    return { v: 1, app: str(d.app, 40), name: r.name, identifier: r.identifier, title: str(d.title, 120) || r.title,
+      artist: str(d.artist, 80) || r.artist, pos: Math.max(0, Math.floor(+d.pos || 0)), at: at > 0 ? at : 0,
+      playing: d.playing !== false, from: str(d.from, 40) };
+  }
+  /* Where the sender is now: pos plus the time since `at` while playing. Links older than maxAge (default 6 h) start
+   * where they were shared instead, so an old link does not land somewhere random. Never beyond duration - 5 s. */
+  function jamPosition(s, now, duration, maxAge) {
+    if (!s) return 0;
+    var age = ((now || Date.now()) - (s.at || 0)) / 1000;
+    var p = s.pos;
+    if (s.playing && s.at && age > 0 && age < (maxAge || 6 * 3600)) p += age;
+    if (duration > 0 && p > duration - 5) p = s.pos < duration - 5 ? s.pos : 0;
+    return Math.max(0, Math.floor(p));
+  }
+
   K.music = {
     PLAYLIST_PREFIXES: PLAYLIST_PREFIXES, SONG_PREFIXES: SONG_PREFIXES,
+    jamState: jamState, jamEncode: jamEncode, jamDecode: jamDecode, jamPosition: jamPosition,
     appOf: appOf, prettyId: prettyId, songRef: songRef,
     parsePlaylist: parsePlaylist, buildPlaylist: buildPlaylist, publishPlaylist: publishPlaylist,
     searchPlaylists: searchPlaylists, loadPlaylist: loadPlaylist,

@@ -1,0 +1,131 @@
+/* QKit.fitclub: the Fitness Club weekly challenge as other apps see it. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { load, fakeFetch } = require('./helpers.cjs');
+
+const ME = 'Qme', ADMIN = 'Qadmin';
+const enc = (o) => 'grp:' + Buffer.from(JSON.stringify(o)).toString('base64');
+// Group "encryption" of the fake UI: prefix + base64; decrypt hands back the base64 like the Hub does.
+const bridge = (log, extra = {}) => async (p) => {
+  log.push(p);
+  if (extra[p.action]) return extra[p.action](p);
+  if (p.action === 'ENCRYPT_QORTAL_GROUP_DATA') return 'grp:' + p.data64;
+  if (p.action === 'DECRYPT_QORTAL_GROUP_DATA') { if (!String(p.data64).startsWith('grp:')) throw new Error('bad'); return String(p.data64).slice(4); }
+  if (p.action === 'PUBLISH_QDN_RESOURCE') return { signature: 'sig' };
+  throw new Error('unexpected ' + p.action);
+};
+function node({ tokens = 1, member = true, library = null, result = null } = {}) {
+  return fakeFetch({
+    '/assets/balances': tokens ? [{ address: ME, assetId: 18, assetName: 'Fitness Club', balance: tokens }] : [],
+    '/groups/member/': member ? [{ groupId: 868 }, { groupId: 869 }] : [{ groupId: 868 }],
+    '/groups/members/869': { members: [{ member: ADMIN, isAdmin: true }] },
+    '/names/address/': [{ name: 'ClubAdmin' }],
+    '/arbitrary/resources/search': library ? [{ name: 'ClubAdmin', service: 'DOCUMENT', identifier: 'fitnessclub-library', updated: 5 }] : [],
+    '/arbitrary/DOCUMENT/ClubAdmin/fitnessclub-library': library ? enc(library) : 404,
+    '/arbitrary/DOCUMENT/Me/fitnessclub-cr-': (p) => (result ? enc(result) : 404)
+  });
+}
+
+test('built-in library and rotation match the Fitness Club app exactly', () => {
+  const K = load();
+  const file = path.join(__dirname, '..', '..', 'apps', 'fitness-club', 'index.html');
+  if (fs.existsSync(file)) {   // only in the app monorepo, not in the public kit mirror
+    const src = fs.readFileSync(file, 'utf8');
+    const raw = eval(/const RAW_LIB = (\[[\s\S]*?\n\]);/.exec(src)[1]);
+    assert.equal(JSON.stringify(K.fitclub._raw()), JSON.stringify(raw), 'RAW list differs from apps/fitness-club – copy it over');
+    assert.match(src, /key < '2026w40' \? y\*53\+w : weekSerial\(key\)-weekSerial\('2026w40'\)\+2026\*53\+40/, 'rotation rule changed in the club');
+  }
+  // Known weeks of the club's rotation (computed with the club's own code)
+  const lib = K.fitclub.builtin();
+  assert.equal(K.fitclub.challenge(lib, '2026w49', 'de').id, K.fitclub.rotation(lib)[(K.fitclub.weekSerial('2026w49') - K.fitclub.weekSerial('2026w40') + 2026 * 53 + 40) % 48].id);
+  assert.equal(K.fitclub.challenge(lib, '2026w39', 'en').id, K.fitclub.rotation(lib)[(2026 * 53 + 39) % 48].id);
+});
+
+test('weeks are ISO weeks in UTC', () => {
+  const K = load();
+  assert.equal(K.fitclub.week(new Date('2026-12-02T15:00:00Z')).key, '2026w49');
+  assert.equal(K.fitclub.week(new Date('2027-01-01T12:00:00Z')).key, '2026w53');
+  assert.equal(K.fitclub.daysLeft(new Date('2026-12-06T10:00:00Z')), 1, 'Sunday is the last day');
+  assert.ok(Number.isNaN(K.fitclub.weekSerial('2025w53')), '2025 has no week 53');
+});
+
+test('a week resolves to snapshot, then plan, then rotation; texts fall back to English', () => {
+  const K = load();
+  const lib = K.fitclub.normLib({ challenges: [
+    { id: 'a', unit: 'reps', target: 100, cat: 's', t: { en: ['A', 'a'], de: ['A-de', 'a-de'] } },
+    { id: 'b', unit: 'min', target: 30, cat: 'e', t: { en: ['B', 'b'] } }
+  ], schedule: { '2026w49': 'b' }, snapshots: { '2026w48': { id: 'old', unit: 'km', target: 5, t: { en: ['Old', ''] } } } }, new Date('2026-12-02'));
+  assert.equal(K.fitclub.challenge(lib, '2026w49', 'de').title, 'B');
+  assert.equal(K.fitclub.challenge(lib, '2026w48', 'de').id, 'old');
+  const r = K.fitclub.challenge(lib, '2026w50', 'de');
+  assert.ok(['a', 'b'].includes(r.id));
+  assert.equal(r.source, 'rotation');
+  assert.throws(() => K.fitclub.normLib({ challenges: [{ id: 'x', unit: 'days', target: 9, t: { en: ['X'] } }] }));
+});
+
+test('results only count for this week\'s challenge with a sane value', () => {
+  const K = load();
+  const ch = { id: 'steps-5', week: '2026w49', unit: 'days' };
+  assert.equal(K.fitclub.normResult({ week: '2026w49', cid: 'steps-5', value: 3 }, ch).value, 3);
+  assert.equal(K.fitclub.normResult({ week: '2026w49', cid: 'steps-5', value: 8 }, ch), null);
+  assert.equal(K.fitclub.normResult({ week: '2026w48', cid: 'steps-5', value: 3 }, ch), null);
+  assert.equal(K.fitclub.normResult({ week: '2026w49', cid: 'other', value: 3 }, ch), null);
+  assert.equal(K.fitclub.addTo(6, 3, 'days'), 7);
+  assert.equal(K.fitclub.addTo(12.25, 0.3, 'km'), 12.6);
+  assert.equal(K.fitclub.addTo(120, 35, 'reps'), 155);
+});
+
+test('overview: no token -> notoken, without asking for groups or the library', async () => {
+  const f = node({ tokens: 0 });
+  const K = load({ bridge: bridge([]), fetch: f });
+  await K.bridge.detect();
+  const o = await K.fitclub.overview(ME, 'Me', 'de');
+  assert.equal(o.state, 'notoken');
+  assert.ok(!f.calls.some(u => u.startsWith('/groups/member/')));
+});
+
+test('overview: token but not in the Challenges group -> nomember', async () => {
+  const K = load({ bridge: bridge([]), fetch: node({ member: false }) });
+  await K.bridge.detect();
+  assert.equal((await K.fitclub.overview(ME, 'Me', 'en')).state, 'nomember');
+});
+
+test('overview reads the club library and the own total; saveResult publishes the new total encrypted', async () => {
+  const wk = (() => { const L = load(); return L.fitclub.week().key; })();
+  const library = { challenges: [{ id: 'club-1', unit: 'reps', target: 300, cat: 's', t: { en: ['300 push-ups', 'x'], de: ['300 Liegestütze', 'y'] } }] };
+  const log = [];
+  const K = load({ bridge: bridge(log), fetch: node({ library, result: { v: 1, week: wk, cid: 'club-1', value: 120, note: 'n', ts: 1 } }) });
+  await K.bridge.detect();
+  const o = await K.fitclub.overview(ME, 'Me', 'de');
+  assert.equal(o.state, 'ok');
+  assert.equal(o.source, 'club');
+  assert.equal(o.ch.title, '300 Liegestütze');
+  assert.equal(o.result.value, 120);
+
+  const queued = [];
+  const saved = await K.fitclub.saveResult('Me', o.ch, K.fitclub.addTo(o.result.value, 40, o.ch.unit), o.result.note, { request: async (p) => { queued.push(p); return { signature: 's' }; } });
+  assert.equal(saved.value, 160);
+  assert.equal(queued.length, 1, 'publish goes through the app\'s own queue');
+  assert.equal(queued[0].identifier, 'fitnessclub-cr-' + wk);
+  assert.equal(queued[0].service, 'DOCUMENT');
+  const body = JSON.parse(Buffer.from(queued[0].data64.slice(4), 'base64').toString());
+  assert.deepEqual({ ...body, ts: 0 }, { v: 1, week: wk, cid: 'club-1', value: 160, note: 'n', ts: 0 });
+  assert.equal(log.find(p => p.action === 'ENCRYPT_QORTAL_GROUP_DATA').groupId, 869);
+});
+
+test('an unreadable own result is reported, not treated as zero', async () => {
+  const K = load({ bridge: bridge([], { DECRYPT_QORTAL_GROUP_DATA: async () => { throw new Error('no key'); } }), fetch: node({ result: { v: 1 } }) });
+  await K.bridge.detect();
+  const o = await K.fitclub.overview(ME, 'Me', 'en');
+  assert.equal(o.state, 'ok');
+  assert.equal(o.result, null);
+  assert.ok(o.resultError);
+});
+
+test('a published library that cannot be read is an error, not the built-in fallback', async () => {
+  const K = load({ bridge: bridge([], { DECRYPT_QORTAL_GROUP_DATA: async () => { throw new Error('no key'); } }), fetch: node({ library: { challenges: [] } }) });
+  await K.bridge.detect();
+  await assert.rejects(K.fitclub.library(), { code: 'UNAVAILABLE' });
+});

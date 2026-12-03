@@ -157,3 +157,31 @@ test('resumer remembers where long tracks were left, per song, and ignores short
   assert.equal(r.get(mix), 0, 'forgotten when the mix ran to the end');
   detach(); assert.equal(Object.keys(listeners).length, 0);
 });
+
+test('jam format: a listen-along link survives the round trip and lands where the sender is now', async () => {
+  const K = load();
+  const track = { name: 'DJ Velcurve', identifier: 'earbump_song_reggaeton_mix_1_ZOVRVerk', title: 'Reggaeton Mix 1', artist: 'DJ Velcurve' };
+  const s = K.music.jamState({ track, pos: 754.8, at: 1000000, playing: true, from: 'Shahin' });
+  assert.equal(s.pos, 754);
+  const param = K.music.jamEncode(s);
+  assert.match(param, /^[A-Za-z0-9_-]+$/, 'URL-safe');
+  const got = K.music.jamDecode(param);
+  assert.equal(got.name, 'DJ Velcurve');
+  assert.equal(got.identifier, track.identifier);
+  assert.equal(got.from, 'Shahin');
+  assert.equal(K.music.jamPosition(got, 1000000 + 30000, 3600), 784, '30 s later the sender is 30 s further');
+  assert.equal(K.music.jamPosition({ ...got, playing: false }, 1000000 + 30000, 3600), 754, 'paused stays');
+  assert.equal(K.music.jamPosition(got, 1000000 + 7 * 3600e3, 3600), 754, 'old links start where they were shared');
+  assert.equal(K.music.jamPosition(got, 1000000 + 3000e3, 3600), 754, 'never beyond the end');
+});
+
+test('jam format rejects junk and unsafe references', async () => {
+  const K = load();
+  assert.equal(K.music.jamDecode('not-base64-json'), null);
+  assert.equal(K.music.jamDecode(''), null);
+  assert.equal(K.music.jamDecode({ v: 2, name: 'a', identifier: 'b' }), null, 'unknown version');
+  assert.equal(K.music.jamDecode({ v: 1, name: 'a/../b', identifier: 'x' }), null, 'no path tricks');
+  assert.equal(K.music.jamDecode({ v: 1, name: 'a', identifier: 'x', service: 'VIDEO' }), null, 'audio only');
+  assert.equal(K.music.jamState({ track: { title: 'no owner' } }), null);
+  assert.equal(K.music.jamDecode('x'.repeat(3000)), null, 'size limit');
+});
