@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.8.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.9.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -73,7 +73,7 @@ const mode = await QKit.init({
 | `actions` | `QKit.ACTIONS.list` (123) and `.recent` (27 since September 2026) |
 | `qr` | QR encoder without dependencies: `encode`, `svg`, `toCanvas`, `capacity` (byte mode, UTF-8, version 1–40, level L/M/Q/H) |
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
-| `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
+| `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 
 ## Common patterns
 
@@ -165,7 +165,7 @@ await QKit.music.publishPlaylist({ id: 'k3', title: 'Leg Day', tracks: pl.tracks
 
 ```js
 const geo = QKit.network.geo.parse(await (await fetch('ip-country.bin')).arrayBuffer());
-const snap = await QKit.network.read();                 // GET /peers, /peers/known, /blocks/last, /addresses/online/levels
+const snap = await QKit.network.read();                 // GET /peers, /peers/known, /peers/reticulum, /blocks/last, /addresses/online/levels
 const view = QKit.network.summarize(snap, geo);         // { countries, continents, totals, block, minters } — no addresses
 const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, digits }] on a hex lattice, unit = 1 cell
 ```
@@ -178,6 +178,13 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
   point per country (centre of its largest land area) and its continent. Data: NRO via
   [ip-location-db](https://github.com/sapics/ip-location-db) (CC BY 4.0 — show "Country data: NRO (CC BY 4.0)" in the
   app). Regenerate with `node geo/build-geo.mjs --ip <unpacked @ip-location-db/geo-whois-asn-country> --tools <node_modules>`.
+- **Reticulum:** `read()` also asks `/peers/reticulum` (Core with the Reticulum mesh). Mesh peers carry no IP — only a
+  destination hash, link status (ACTIVE/PENDING/HANDSHAKE/STALE/CLOSED), aspect (BASE/DATA) and round-trip time. They are
+  merged per node (`nodeId`, else link id; DATA links counted separately) and skipped if the same node is already
+  connected via IP. `summarize()` returns them, with IP peers that cannot be placed (host names, LAN), as `placeless`
+  (best links first: active before pending before stale, then by RTT — no hash), plus `mesh` counts and `mode`:
+  `'geo'` (everything placed), `'mixed'`, or `'symbolic'` (nothing placeable — a pure mesh network). Apps should then
+  draw a symbolic picture instead of pretending to know where nodes are.
 - `gosper(n)`: base-7 digits of the index pick the cell, with 2+ω as the base in Eisenstein integers — 7 cells form a
   flower, 7 flowers a bigger one, and no two cells ever overlap. `gosperClusters(n, level)` gives the flower centres for
   drawing the nested outlines (rotated by `level × 19.1°`).
@@ -193,7 +200,7 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 104 tests
+npm test                              # builds qkit.js and runs 107 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

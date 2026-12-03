@@ -1,6 +1,11 @@
 /* ---- network.js ---- */
 /* The Qortal network as a node sees it, reduced to countries — never to IP addresses.
- * read(): connected peers, recently known peers, newest block, online minters (all optional, each may fail alone).
+ * read(): connected peers, recently known peers, Reticulum mesh peers, newest block, online minters (all optional,
+ * each may fail alone).
+ * Reticulum peers (Core ≥ the reticulum branch, endpoint /peers/reticulum) carry no IP — only a destination hash, link
+ * status and round-trip time. They have no place on a map; summarize() reports them as `placeless`, together with IP
+ * peers that cannot be placed (host names, unknown ranges). `mode` says how much of the picture is geographic:
+ * 'geo' (everything placed), 'mixed' (some without place), 'symbolic' (nothing placeable — pure mesh).
  * geo.parse(): IP → country table (kit/geo/ip-country.bin, built from NRO data, CC BY 4.0). Lookups stay on the device.
  * summarize(): countries and continents with counts; the result contains no address of any kind.
  * gosper(): an aperture-7 hex fractal — node i sits on a hex lattice at the position its base-7 digits describe,
@@ -43,6 +48,11 @@
     var g = groups.map(function (x) { return parseInt(x, 16); });
     return { ip: lower, family: 6, top24: ((g[0] << 16) + (g[1] & 0xff00)) * 1 };
   }
+
+  /* A Reticulum destination hash: 16 bytes as 32 hex characters. */
+  function isMeshId(s) { return typeof s === 'string' && /^[0-9a-fA-F]{32}$/.test(s.trim()); }
+
+  var LINK_RANK = { ACTIVE: 0, HANDSHAKE: 1, PENDING: 1, STALE: 2, CLOSED: 3 };
 
   /* Private, loopback and link-local addresses say nothing about a country. */
   function isPublic(a) {
@@ -117,24 +127,73 @@
       attempt(function () { return get('/peers'); }),
       opts.known === false ? undefined : attempt(function () { return get('/peers/known'); }),
       attempt(function () { return get('/blocks/last'); }),
-      opts.minters === false ? undefined : attempt(function () { return get('/addresses/online/levels'); })
+      opts.minters === false ? undefined : attempt(function () { return get('/addresses/online/levels'); }),
+      opts.mesh === false ? undefined : attempt(function () { return get('/peers/reticulum'); })
     ]);
     var block = res[2] && typeof res[2] === 'object' && +res[2].height > 0
       ? { height: +res[2].height, timestamp: +res[2].timestamp || null, onlineAccounts: +res[2].onlineAccountsCount || null }
       : null;
     var ours = block ? block.height : null;
+    function syncOf(h) { return ours != null && h != null ? h >= ours - 5 : null; }
     var seen = Object.create(null);
+    var nodeIds = Object.create(null);
     var connected = [];
-    (Array.isArray(res[0]) ? res[0] : []).forEach(function (p) {
-      var a = parseAddress(p && p.address);
-      if (!a || seen[a.ip]) return;
-      seen[a.ip] = 1;
+    var meshByKey = Object.create(null);
+    var mesh = [];
+    var dataLinks = 0;
+
+    /* One Reticulum link → one node entry. A node may have a BASE (core) and a DATA (QDN) link; nodeId ties them
+     * together, otherwise the link id. DATA links without a node id only count as data links. */
+    function addMesh(p) {
+      if (!p || typeof p !== 'object') return;
+      if (p.nodeId && nodeIds[p.nodeId] === 'ip') return;          // same node already placed through its IP link
+      var aspect = p.aspect === 'DATA' ? 'DATA' : 'BASE';
+      var key = p.nodeId ? 'n:' + p.nodeId : p.linkId ? 'l:' + p.linkId : p.destinationHash ? 'd:' + p.destinationHash
+        : isMeshId(p.address) && p.direction !== 'INBOUND' ? 'd:' + p.address : null;
+      if (aspect === 'DATA' && !p.nodeId) { dataLinks++; return; }
+      if (!key) key = 'i:' + mesh.length;
+      if (aspect === 'DATA') dataLinks++;
       var h = +p.lastHeight || null;
-      connected.push({
-        addr: a, direction: p.direction === 'INBOUND' ? 'in' : 'out', height: h,
-        synced: ours != null && h != null ? h >= ours - 5 : null
-      });
+      var status = typeof p.linkStatus === 'string' ? p.linkStatus.toUpperCase() : 'ACTIVE';
+      if (p.reachable === false && status === 'ACTIVE') status = 'STALE';
+      var rtt = +p.rtt > 0 ? +p.rtt : null;
+      var cur = meshByKey[key];
+      if (cur) {
+        if (LINK_RANK[status] < LINK_RANK[cur.status]) cur.status = status;
+        if (rtt != null && (cur.rtt == null || rtt < cur.rtt)) cur.rtt = rtt;
+        if (h != null && (cur.height == null || h > cur.height)) { cur.height = h; cur.synced = syncOf(h); }
+        return;
+      }
+      cur = { key: key, status: LINK_RANK[status] == null ? 'PENDING' : status, rtt: rtt, height: h, synced: syncOf(h),
+        direction: p.direction === 'INBOUND' ? 'in' : 'out' };
+      if (p.nodeId) nodeIds[p.nodeId] = 'mesh';
+      meshByKey[key] = cur;
+      mesh.push(cur);
+    }
+
+    (Array.isArray(res[0]) ? res[0] : []).forEach(function (p) {
+      if (!p) return;
+      if (isMeshId(p.address) || p.linkStatus || p.aspect) return;   // Reticulum peer listed in /peers → handled below
+      var a = parseAddress(p.address);
+      var h = +p.lastHeight || null;
+      if (!a) {
+        /* host name or unparsable: a real connection, just not placeable */
+        if (typeof p.address === 'string' && p.address && !seen['h:' + p.address]) {
+          seen['h:' + p.address] = 1;
+          connected.push({ addr: null, direction: p.direction === 'INBOUND' ? 'in' : 'out', height: h, synced: syncOf(h) });
+        }
+        return;
+      }
+      if (seen[a.ip]) return;
+      seen[a.ip] = 1;
+      if (p.nodeId) nodeIds[p.nodeId] = 'ip';
+      connected.push({ addr: a, direction: p.direction === 'INBOUND' ? 'in' : 'out', height: h, synced: syncOf(h) });
     });
+    (Array.isArray(res[0]) ? res[0] : []).forEach(function (p) {
+      if (p && (isMeshId(p.address) || p.linkStatus || p.aspect)) addMesh(p);
+    });
+    (Array.isArray(res[4]) ? res[4] : []).forEach(addMesh);
+
     var known = [];
     (Array.isArray(res[1]) ? res[1] : []).forEach(function (p) {
       var a = parseAddress(p && p.address);
@@ -148,17 +207,22 @@
     if (Array.isArray(res[3])) minters = res[3].reduce(function (s, l) { return s + (+l.count || 0); }, 0) || null;
     if (minters == null && block) minters = block.onlineAccounts;
     return {
-      at: now, block: block, minters: minters, connected: connected, known: known,
-      available: { peers: Array.isArray(res[0]), known: Array.isArray(res[1]), block: !!block, minters: minters != null }
+      at: now, block: block, minters: minters, connected: connected, known: known, mesh: mesh, dataLinks: dataLinks,
+      available: { peers: Array.isArray(res[0]), known: Array.isArray(res[1]), block: !!block, minters: minters != null, mesh: Array.isArray(res[4]) }
     };
   }
 
   /* Countries and continents with counts. No addresses in the result. */
   function summarize(snap, geo) {
     var byCode = Object.create(null), unlocated = 0;
+    var placeless = [];
     function add(addr, field, extra) {
-      var c = geo && geo.country(addr.addr);
-      if (!c || c.lat == null) { unlocated++; return; }
+      var c = addr.addr && geo ? geo.country(addr.addr) : null;
+      if (!c || c.lat == null) {
+        unlocated++;
+        if (field === 'connected') placeless.push({ kind: 'ip', status: 'ACTIVE', rtt: null, synced: addr.synced == null ? null : !!addr.synced });
+        return;
+      }
       var row = byCode[c.code] || (byCode[c.code] = { code: c.code, lat: c.lat, lng: c.lng, continent: c.continent, connected: 0, known: 0, synced: 0 });
       row[field]++;
       if (extra) row.synced++;
@@ -184,10 +248,24 @@
       return out;
     }).sort(function (a, b) { return (b.connected + b.known) - (a.connected + a.known); });
     var located = countries.reduce(function (s, c) { return s + c.connected + c.known; }, 0);
+    var meshNodes = (snap.mesh || []).map(function (m) {
+      return { kind: 'mesh', status: m.status, rtt: m.rtt, synced: m.synced == null ? null : !!m.synced };
+    });
+    /* best links first: active before pending before stale, then by round-trip time — drawn from the centre out */
+    placeless = meshNodes.concat(placeless).sort(function (a, b) {
+      return (LINK_RANK[a.status] - LINK_RANK[b.status]) || ((a.rtt == null ? 1e9 : a.rtt) - (b.rtt == null ? 1e9 : b.rtt));
+    });
+    var active = meshNodes.filter(function (m) { return m.status === 'ACTIVE'; });
+    var rtts = meshNodes.map(function (m) { return m.rtt; }).filter(function (r) { return r != null; }).sort(function (a, b) { return a - b; });
+    var connectedLocated = countries.reduce(function (s, c) { return s + c.connected; }, 0);
+    var mode = !placeless.length ? 'geo' : connectedLocated > 0 ? 'mixed' : 'symbolic';
     return {
-      at: snap.at, block: snap.block, minters: snap.minters, available: snap.available,
-      countries: countries, continents: continents,
-      totals: { connected: (snap.connected || []).length, known: (snap.known || []).length, located: located, unlocated: unlocated, countries: countries.length }
+      at: snap.at, block: snap.block, minters: snap.minters, available: snap.available, mode: mode,
+      countries: countries, continents: continents, placeless: placeless,
+      mesh: { nodes: meshNodes.length, active: active.length, synced: meshNodes.filter(function (m) { return m.synced; }).length,
+        dataLinks: snap.dataLinks || 0, medianRtt: rtts.length ? rtts[(rtts.length - 1) >> 1] : null },
+      totals: { connected: (snap.connected || []).length, known: (snap.known || []).length, mesh: meshNodes.length,
+        located: located, unlocated: unlocated, countries: countries.length }
     };
   }
 
@@ -261,7 +339,7 @@
 
   K.network = {
     CONTINENTS: CONTINENTS,
-    parseAddress: parseAddress, isPublic: isPublic,
+    parseAddress: parseAddress, isPublic: isPublic, isMeshId: isMeshId,
     geo: { parse: parseGeo },
     read: read, summarize: summarize, watch: watch,
     gosper: gosper, gosperClusters: gosperClusters, gosperRadius: gosperRadius

@@ -75,14 +75,15 @@ test('read: dedupes, marks sync, keeps only recently seen known peers, sums mint
       '/addresses/online/levels': [{ level: 0, count: 3 }, { level: 5, count: 400 }, { level: 10, count: 7 }]
     })
   });
-  assert.equal(snap.connected.length, 2);
+  assert.equal(snap.connected.length, 3);                 // the host name is a real connection, only not placeable
+  assert.equal(snap.connected[2].addr, null);
   assert.equal(snap.connected[0].direction, 'out');
   assert.equal(snap.connected[0].synced, true);
   assert.equal(snap.connected[1].synced, false);
   assert.deepEqual([...snap.known.map((k) => k.addr.ip)], ['1.0.16.1']);
   assert.equal(snap.block.height, 2000002);
   assert.equal(snap.minters, 410);
-  assert.deepEqual({ ...snap.available }, { peers: true, known: true, block: true, minters: true });
+  assert.deepEqual({ ...snap.available }, { peers: true, known: true, block: true, minters: true, mesh: false });
 });
 
 test('read: every source may fail alone; minters fall back to the block', async () => {
@@ -90,7 +91,7 @@ test('read: every source may fail alone; minters fall back to the block', async 
   const snap = await N.read({ get: node({ '/blocks/last': { height: 5, onlineAccountsCount: 9 } }) });
   assert.equal(snap.connected.length, 0);
   assert.equal(snap.minters, 9);
-  assert.deepEqual({ ...snap.available }, { peers: false, known: false, block: true, minters: true });
+  assert.deepEqual({ ...snap.available }, { peers: false, known: false, block: true, minters: true, mesh: false });
   const none = await N.read({ get: node({}) });
   assert.equal(none.block, null);
   assert.equal(none.minters, null);
@@ -118,6 +119,8 @@ test('summarize: countries and continents with counts — and not a single addre
   assert.equal(s.countries[0].code, 'DE');
   assert.equal(s.totals.connected, 5);
   assert.equal(s.totals.unlocated, 1);
+  assert.equal(s.mode, 'mixed');                           // the LAN peer is a real node, just without a place
+  assert.deepEqual([...s.placeless].map((p) => p.kind), ['ip']);
   const eu = s.continents.find((c) => c.code === 'EU');
   assert.equal(eu.connected, 3);
   assert.ok(s.continents.find((c) => c.code === 'AS').known === 1);
@@ -173,4 +176,72 @@ test('default reader goes through the Core API of the bridge', async () => {
   const snap = await K.network.read({ minters: false });
   assert.equal(snap.connected.length, 1);
   assert.equal(snap.block.height, 3);
+});
+
+const H = (c) => c.repeat(32);   // a 32-hex destination hash
+
+test('Reticulum: mesh peers from /peers/reticulum become placeless nodes, best links first', async () => {
+  const N = load({}).network;
+  assert.equal(N.isMeshId(H('a')), true);
+  assert.equal(N.isMeshId('85.214.1.1:1'), false);
+  const snap = await N.read({
+    now: NOW,
+    get: node({
+      '/peers': [{ address: '85.214.132.117:12392', lastHeight: 100, nodeId: 'QipNode' }],
+      '/peers/reticulum': [
+        { address: H('a'), destinationHash: H('a'), nodeId: 'N1', aspect: 'BASE', linkStatus: 'ACTIVE', rtt: 180, lastHeight: 100, direction: 'OUTBOUND' },
+        { address: H('b'), destinationHash: H('b'), nodeId: 'N1', aspect: 'DATA', linkStatus: 'ACTIVE', rtt: 90 },     // same node, QDN link
+        { address: H('c'), linkId: 'L2', aspect: 'BASE', linkStatus: 'PENDING', direction: 'INBOUND' },
+        { address: H('c'), linkId: 'L3', aspect: 'BASE', linkStatus: 'ACTIVE', rtt: 40, lastHeight: 80, direction: 'INBOUND' }, // same local hash, other link
+        { address: H('d'), aspect: 'DATA', linkStatus: 'ACTIVE' },                                                      // data link, no node id
+        { address: H('e'), nodeId: 'QipNode', aspect: 'BASE', linkStatus: 'ACTIVE' },                                  // already placed via IP
+        { address: H('f'), destinationHash: H('f'), aspect: 'BASE', linkStatus: 'ACTIVE', reachable: false, direction: 'OUTBOUND' }
+      ],
+      '/blocks/last': { height: 100 }
+    })
+  });
+  assert.equal(snap.available.mesh, true);
+  assert.equal(snap.mesh.length, 4);
+  assert.equal(snap.dataLinks, 2);
+  const n1 = snap.mesh.find((m) => m.key === 'n:N1');
+  assert.equal(n1.rtt, 90);                                 // fastest link of the node
+  assert.equal(n1.synced, true);
+  assert.equal(snap.mesh.find((m) => m.key === 'd:' + H('f')).status, 'STALE');
+
+  const g = N.geo.parse(GEO);
+  const s = N.summarize(snap, g);
+  assert.equal(s.mode, 'mixed');
+  assert.equal(s.mesh.nodes, 4);
+  assert.equal(s.mesh.active, 2);
+  assert.equal(s.mesh.dataLinks, 2);
+  assert.equal(s.mesh.medianRtt, 40);                       // lower median of [40, 90]
+  assert.deepEqual([...s.placeless].map((p) => p.status + ':' + p.rtt), ['ACTIVE:40', 'ACTIVE:90', 'PENDING:null', 'STALE:null']);
+  assert.equal(s.totals.mesh, 4);
+  assert.doesNotMatch(JSON.stringify(s), /aaaa|cccc|ffff|N1|QipNode|L3|85\.214/);
+});
+
+test('Reticulum only: nothing placeable → symbolic mode', async () => {
+  const N = load({}).network;
+  const snap = await N.read({
+    get: node({
+      '/peers': [{ address: H('1'), linkStatus: 'ACTIVE', aspect: 'BASE', rtt: 300, lastHeight: 9 }],   // mesh peer listed in /peers
+      '/peers/reticulum': [{ address: H('2'), destinationHash: H('2'), aspect: 'BASE', linkStatus: 'HANDSHAKE', direction: 'OUTBOUND' }],
+      '/blocks/last': { height: 9 }
+    })
+  });
+  assert.equal(snap.connected.length, 0);
+  assert.equal(snap.mesh.length, 2);
+  const s = N.summarize(snap, N.geo.parse(GEO));
+  assert.equal(s.mode, 'symbolic');
+  assert.equal(s.countries.length, 0);
+  assert.equal(s.placeless[0].status, 'ACTIVE');
+});
+
+test('IP peers that cannot be placed join the placeless group', async () => {
+  const N = load({}).network;
+  const snap = await N.read({ get: node({ '/peers': [{ address: 'node1.example.org:12392', lastHeight: 5 }, { address: '8.8.8.8:1', lastHeight: 5 }], '/blocks/last': { height: 5 } }) });
+  const s = N.summarize(snap, N.geo.parse(GEO));
+  assert.equal(s.mode, 'mixed');
+  assert.deepEqual([...s.placeless].map((p) => p.kind), ['ip']);
+  assert.equal(s.mesh.nodes, 0);
 });
