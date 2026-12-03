@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.10.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.11.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -73,7 +73,7 @@ const mode = await QKit.init({
 | `actions` | `QKit.ACTIONS.list` (123) and `.recent` (27 since September 2026) |
 | `qr` | QR encoder without dependencies: `encode`, `svg`, `toCanvas`, `capacity` (byte mode, UTF-8, version 1–40, level L/M/Q/H) |
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
-| `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
+| `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 
 ## Common patterns
 
@@ -200,7 +200,7 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 107 tests
+npm test                              # builds qkit.js and runs 109 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

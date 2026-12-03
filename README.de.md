@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.10.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.11.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -72,7 +72,7 @@ const mode = await QKit.init({
 | `actions` | `QKit.ACTIONS.list` (123) und `.recent` (27 seit September) |
 | `qr` | QR-Encoder ohne Abhängigkeiten: `encode`, `svg`, `toCanvas`, `capacity` (Byte-Modus, UTF-8, Version 1–40, Stufe L/M/Q/H) |
 | `payreq` | Zahlungs-QR für alle Wallet-Coins: `build`, `parse`, `validateAddress` (mit Prüfsumme), `detect`, `forItem` (Preisliste), `fill` (Memo-Vorlage), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
-| `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
+| `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`, netzweite `minterLevels`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
 
 ## Typische Muster
 
@@ -200,7 +200,7 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
 
 ```sh
 cd kit
-npm test                              # baut qkit.js und lässt 107 Tests laufen
+npm test                              # baut qkit.js und lässt 109 Tests laufen
 bash test/extra/run.sh                # zusätzlich: QR gegen Referenz-Encoder, echte Scanner, verfälschte Kamerabilder
 python3 test/extra/qr-kasse-ui.py     # Browser-Test der QR-Kasse (Playwright)
 node build.mjs list                   # Module und Abhängigkeiten

@@ -83,6 +83,7 @@ test('read: dedupes, marks sync, keeps only recently seen known peers, sums mint
   assert.deepEqual([...snap.known.map((k) => k.addr.ip)], ['1.0.16.1']);
   assert.equal(snap.block.height, 2000002);
   assert.equal(snap.minters, 410);
+  assert.deepEqual([...snap.minterLevels].map((l) => ({ ...l })), [{ level: 0, count: 3 }, { level: 5, count: 400 }, { level: 10, count: 7 }]);
   assert.deepEqual({ ...snap.available }, { peers: true, known: true, block: true, minters: true, mesh: false });
 });
 
@@ -91,6 +92,7 @@ test('read: every source may fail alone; minters fall back to the block', async 
   const snap = await N.read({ get: node({ '/blocks/last': { height: 5, onlineAccountsCount: 9 } }) });
   assert.equal(snap.connected.length, 0);
   assert.equal(snap.minters, 9);
+  assert.equal(snap.minterLevels, null);
   assert.deepEqual({ ...snap.available }, { peers: false, known: false, block: true, minters: true, mesh: false });
   const none = await N.read({ get: node({}) });
   assert.equal(none.block, null);
@@ -113,6 +115,7 @@ test('summarize: countries and continents with counts — and not a single addre
     })
   });
   const s = N.summarize(snap, g);
+  assert.equal(s.minterLevels, null);
   const de = s.countries.find((c) => c.code === 'DE');
   assert.equal(de.connected, 3);
   assert.equal(de.synced, 3);

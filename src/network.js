@@ -203,11 +203,17 @@
       seen[a.ip] = 1;
       known.push({ addr: a, lastConnected: last });
     });
-    var minters = null;
-    if (Array.isArray(res[3])) minters = res[3].reduce(function (s, l) { return s + (+l.count || 0); }, 0) || null;
+    var minters = null, minterLevels = null;
+    if (Array.isArray(res[3])) {
+      /* network-wide: every node keeps the same list of online minting accounts — accounts, not nodes */
+      minterLevels = res[3].map(function (l) { return { level: +l.level || 0, count: +l.count || 0 }; })
+        .filter(function (l) { return l.count > 0; }).sort(function (a, b) { return a.level - b.level; });
+      minters = minterLevels.reduce(function (s, l) { return s + l.count; }, 0) || null;
+      if (!minters) minterLevels = null;
+    }
     if (minters == null && block) minters = block.onlineAccounts;
     return {
-      at: now, block: block, minters: minters, connected: connected, known: known, mesh: mesh, dataLinks: dataLinks,
+      at: now, block: block, minters: minters, minterLevels: minterLevels, connected: connected, known: known, mesh: mesh, dataLinks: dataLinks,
       available: { peers: Array.isArray(res[0]), known: Array.isArray(res[1]), block: !!block, minters: minters != null, mesh: Array.isArray(res[4]) }
     };
   }
@@ -260,7 +266,7 @@
     var connectedLocated = countries.reduce(function (s, c) { return s + c.connected; }, 0);
     var mode = !placeless.length ? 'geo' : connectedLocated > 0 ? 'mixed' : 'symbolic';
     return {
-      at: snap.at, block: snap.block, minters: snap.minters, available: snap.available, mode: mode,
+      at: snap.at, block: snap.block, minters: snap.minters, minterLevels: snap.minterLevels || null, available: snap.available, mode: mode,
       countries: countries, continents: continents, placeless: placeless,
       mesh: { nodes: meshNodes.length, active: active.length, synced: meshNodes.filter(function (m) { return m.synced; }).length,
         dataLinks: snap.dataLinks || 0, medianRtt: rtts.length ? rtts[(rtts.length - 1) >> 1] : null },
