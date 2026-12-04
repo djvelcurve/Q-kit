@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.12.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.13.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -56,11 +56,12 @@ const mode = await QKit.init({
 |---|---|
 | `core` | `QKit.init`, `configure`, `on`/`emit`, errors with a fixed `.code` |
 | `bridge` | `detect`, `api(path)` (Core API, relative), `request(payload, timeout)` (qortalRequest with timeout), `ctx()`, `capabilities()`/`supports()`/`need()`, `env()`, host events |
-| `util` | `html` (tagged template), `esc`, Base64 (UTF-8 safe), `store`, `randomId`, `sameName`, amounts (`toUnits`/`fromUnits`/`formatAmount`), `pool` |
+| `util` | `html` (tagged template), `esc`, `sha256` (synchronous), Base64 (UTF-8 safe), `store`, `randomId`, `sameName`, amounts (`toUnits`/`fromUnits`/`formatAmount`), `pool` |
 | `identity` | `connect`, `resume`, `me`, `setActiveName`, `isMine`, `requireName`, `avatarUrl`, `nameInfo`, `registerName` |
 | `qdn` | `ident`, `search`, `fetch`, `read` (with validation), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (with `memo` for ARRR), `history` (recent QORT payments of an address from the Core API, no dialog) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail to a name – Q-Chat from Q-Apps is sent without confirmation and does not reach Reticulum Q-Chat), `inbox` (incoming Q-Mails of a name: sender and time, without decrypting – for a mailbox badge), `link`, `openTab`, `openUser` |
+| `quitter` | The social format of Quitter, which Torq reads too (salted-hash identifiers, recomputed without qapp-core): `mentions`, `replies`, `followers`, `following` + `isFollowed`, `postsBy`, `reactions` (likes and reposts on one's latest posts), `notifyFilters` (Hub notification filters per kind), `postLink`, plus the building blocks `hash`, `postPrefix`, `replyPrefix`, `mentionTag`, `replyTag`, `followId`, `likeId`, `repostPrefix` |
 | `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (option `refreshCache`; a group key the UI could not download yet – typical in Qortal Go – is fetched once and the request retried), `prepareGroupKey`, `isKeyDownloadError`; group results are checked to be base64 |
 | `music` | Playlists readable by Qadence, Q-Music and Ear-Bump: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; playing large files: `ready` (waits as long as the node makes progress), `play` (with fallback for a wrong content type), `mimeFix`, `blobUrl`; `resumer` (remembers the position in long tracks such as DJ mixes, locally); `qadenceLibrary` (the user's private Qadence playlists and likes); listening together: `jamState`, `jamEncode`, `jamDecode`, `jamPosition` – one open object (song, position, moment) that travels as a listen-along link today and over a real-time channel later |
 | `fitclub` | The Fitness Club weekly challenge for other apps: `week`, `challenge` (snapshot → plan → rotation, identical to the club), `normLib`, `builtin`, `membership` (token, group, `pending`, `invited`), `library` (members; the library stays private), showcase of the running week only for everyone (`showcaseResource` – bundle it with `disableEncrypt` –, `readShowcase` – only by group admins –, `showcaseState`), `myResult`, `saveResult` (new weekly total, encrypted for the Challenges group; `request` option for apps that queue their dialogs; an answer with an error rejects), joining (`isAdmin`, `joinRequests` of token holders, `invite`, `join`), `overview` (everything for a small card: members with their total, others the showcase or `ch: null` for a teaser), `addTo`, `step`, `appLink`, `buyLink` |

@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.12.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.13.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -55,11 +55,12 @@ const mode = await QKit.init({
 |---|---|
 | `core` | `QKit.init`, `configure`, `on`/`emit`, Fehler mit festem `.code` |
 | `bridge` | `detect`, `api(path)` (Core-API, relativ), `request(payload, timeout)` (qortalRequest mit Timeout), `ctx()`, `capabilities()`/`supports()`/`need()`, `env()`, Host-Events |
-| `util` | `html` (Tagged Template), `esc`, Base64 (UTF-8-fest), `store`, `randomId`, `sameName`, Beträge (`toUnits`/`fromUnits`/`formatAmount`), `pool` |
+| `util` | `html` (Tagged Template), `esc`, `sha256` (synchron), Base64 (UTF-8-fest), `store`, `randomId`, `sameName`, Beträge (`toUnits`/`fromUnits`/`formatAmount`), `pool` |
 | `identity` | `connect`, `resume`, `me`, `setActiveName`, `isMine`, `requireName`, `avatarUrl`, `nameInfo`, `registerName` |
 | `qdn` | `ident`, `search`, `fetch`, `read` (mit Validierung), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (mit `memo` für ARRR), `history` (letzte QORT-Zahlungen einer Adresse aus der Core-API, ohne Dialog) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail an einen Namen – Q-Chat aus Q-Apps geht unbestätigt raus und erreicht Reticulum-Q-Chat nicht), `inbox` (eingegangene Q-Mails eines Namens: Absender und Zeit, ohne Entschlüsseln – für einen Briefkasten-Zähler), `link`, `openTab`, `openUser` |
+| `quitter` | Das Social-Format von Quitter, das auch Torq liest (Identifier aus gesalzenen Hashes, ohne qapp-core nachgerechnet): `mentions`, `replies`, `followers`, `following` + `isFollowed`, `postsBy`, `reactions` (Likes und Reposts auf die letzten eigenen Beiträge), `notifyFilters` (Filter für Hub-Benachrichtigungen je Art), `postLink`, dazu die Bausteine `hash`, `postPrefix`, `replyPrefix`, `mentionTag`, `replyTag`, `followId`, `likeId`, `repostPrefix` |
 | `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (Option `refreshCache`; einen Gruppenschlüssel, den die Oberfläche noch nicht laden konnte – typisch in Qortal Go –, holt es einmal nach und wiederholt die Anfrage), `prepareGroupKey`, `isKeyDownloadError`; Gruppen-Ergebnisse werden auf Base64 geprüft |
 | `music` | Playlisten, die Qadence, Q-Music und Ear-Bump lesen: `searchPlaylists`, `loadPlaylist`, `parsePlaylist`, `buildPlaylist`, `publishPlaylist`, `songRef`, `appOf`; Abspielen großer Dateien: `ready` (wartet, solange der Knoten vorankommt), `play` (mit Rückfall bei falschem Content-Type), `mimeFix`, `blobUrl`; `resumer` (merkt sich lokal die Stelle in langen Songs, z. B. DJ-Mixen); `qadenceLibrary` (private Qadence-Playlisten und Likes des Nutzers); gemeinsam hören: `jamState`, `jamEncode`, `jamDecode`, `jamPosition` – ein offenes Objekt (Song, Stelle, Zeitpunkt), heute als Mithören-Link, später über einen Echtzeit-Kanal |
 | `fitclub` | Die Wochen-Challenge des Fitness Clubs für andere Apps: `week`, `challenge` (Snapshot → Plan → Rotation, identisch zum Club), `normLib`, `builtin`, `membership` (Token, Gruppe, `pending`, `invited`), `library` (Mitglieder; die Bibliothek bleibt privat), Schaufenster nur der laufenden Woche für alle (`showcaseResource` – gebündelt mit `disableEncrypt` –, `readShowcase` – nur von Gruppen-Admins –, `showcaseState`), `myResult`, `saveResult` (neuer Wochenstand, verschlüsselt für die Challenges-Gruppe; Option `request` für Apps mit eigener Dialog-Warteschlange; eine Antwort mit Fehler wird abgelehnt), Beitritt (`isAdmin`, `joinRequests` von Token-Haltern, `invite`, `join`), `overview` (alles für eine kleine Karte: Mitglieder mit Stand, alle anderen das Schaufenster oder `ch: null` für einen Teaser), `addTo`, `step`, `appLink`, `buyLink` |
