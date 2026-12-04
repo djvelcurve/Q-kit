@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.14.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.15.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -75,7 +75,7 @@ const mode = await QKit.init({
 | `qr` | QR encoder without dependencies: `encode`, `svg`, `toCanvas`, `capacity` (byte mode, UTF-8, version 1–40, level L/M/Q/H) |
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
-| `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES` |
+| `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.publishBatch` (several videos + playlist, one confirmation), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
 
 ## Common patterns
 
@@ -212,6 +212,11 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
   smaller, clean picture beats a large, blocky one.
 - `qtube.publish` writes the same two resources as Q-Tube (`DOCUMENT <id>_metadata` + `VIDEO <id>`, tag `qtube_vid_`) with
   one confirmation; the file is handed over natively, without base64.
+- `qtube.publishBatch({ name, videos, titlePrefix, playlist })` is Q-Tube's batch upload: every video plus, optionally, a new
+  playlist (`{ mode: 'new', title, description, cover, category, subcategory }` – Q-Tube requires title, description and
+  cover) or an existing one (`{ mode: 'existing', identifier }`, read and extended, other fields untouched, no duplicates)
+  in one `PUBLISH_MULTIPLE_QDN_RESOURCES`. Playlists list videos by their metadata DOCUMENT and share the 5-character code.
+  Subcategories exist only for Movies, Series, Education and Anime; others are dropped.
 
 ## Rules the kit enforces
 
@@ -224,7 +229,7 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 128 tests
+npm test                              # builds qkit.js and runs 131 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

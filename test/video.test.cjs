@@ -136,3 +136,73 @@ test('Q-Tube resources match what Q-Tube itself publishes', async () => {
   assert.equal(back.identifier, vid.identifier); assert.equal(back.duration, 61.5);
   assert.equal(K.video.qtube.parse({ title: 'x' }), null);
 });
+
+test('subcategories only where Q-Tube has them; categories sorted with Other last', () => {
+  const K = load();
+  const q = K.video.qtube;
+  assert.equal(q.CATEGORIES.at(-1).name, 'Other');
+  assert.equal(q.CATEGORIES[0].name, 'Animation');
+  assert.equal(q.SUBCATEGORIES[1].at(-1).id, 199);
+  const m = (category, subcategory) => q.metadata({ name: 'S', title: 't', category, subcategory }).body.subcategory;
+  assert.equal(m(1, 106), 106);
+  assert.equal(m(1, 401), '', 'Education subcategory under Movies is dropped');
+  assert.equal(m(3, 101), '', 'Music has no subcategories');
+});
+
+const doc = (req) => JSON.parse(Buffer.from(req.data64, 'base64').toString('utf8'));
+const COVER = 'data:image/webp;base64,UklGRg==';
+
+test('batch publish: all videos plus a new playlist with one confirmation, in Q-Tube shape', async () => {
+  const sent = [];
+  const K = load({ fetch: fakeFetch(), bridge: async (p) => { sent.push(p); return true; } });
+  await K.bridge.detect();
+  const blob = new Blob(['x'], { type: 'video/mp4' });
+  const out = await K.video.qtube.publishBatch({
+    name: 'Shahin', titlePrefix: 'Veracruz ',
+    videos: [{ title: 'Tag 1', description: 'a', category: 17, blob, file: { name: 'a.mp4', size: 1 } },
+      { title: 'Tag 2', description: 'b', category: 17, blob, file: { name: 'b.mp4', size: 1 } }],
+    playlist: { mode: 'new', title: 'Mexiko 2026', description: 'Reise', cover: COVER, category: 17 }
+  });
+  const req = sent.at(-1);
+  assert.equal(req.action, 'PUBLISH_MULTIPLE_QDN_RESOURCES');
+  assert.deepEqual(Array.from(req.resources, (r) => r.service), ['DOCUMENT', 'VIDEO', 'DOCUMENT', 'VIDEO', 'PLAYLIST']);
+  assert.equal(out.identifiers.length, 2);
+  assert.match(out.identifiers[0], /^qtube_vid_veracruz-tag-1_/, 'prefix is part of the title');
+  const pl = req.resources[4];
+  assert.match(pl.identifier, /^qtube_playlist_mexiko-2026_[a-z0-9]{6}$/);
+  assert.equal(out.playlist, pl.identifier);
+  const body = doc(pl);
+  assert.equal(body.version, 1); assert.equal(body.image, COVER); assert.equal(body.category, 17);
+  assert.deepEqual(body.videos.map((v) => v.identifier), Array.from(out.identifiers, (i) => i + '_metadata'));
+  assert.ok(body.videos.every((v) => v.service === 'DOCUMENT' && v.name === 'Shahin' && /^[a-z0-9]{5}$/.test(v.code)));
+  assert.equal(body.videos[0].code, doc(req.resources[0]).code, 'playlist code matches the video metadata');
+  assert.match(pl.description, /^\*\*category:17;subcategory:;c:[a-z0-9]{5};c:[a-z0-9]{5};\*\*Reise/);
+  assert.equal(body.commentsId, 'qtube_playlist__cm_' + pl.identifier.split('_').pop());
+  await assert.rejects(K.video.qtube.publishBatch({ name: 'S', videos: [{ title: 'x', blob }], playlist: { mode: 'new', title: 'p', description: 'd' } }), { code: 'INVALID' }, 'cover required like in Q-Tube');
+});
+
+test('adding to an existing playlist keeps its fields and skips videos already in it', async () => {
+  const sent = [];
+  const existing = { title: 'Alt', version: 1, description: 'x', htmlDescription: '<p>x</p>', image: COVER, category: 4, subcategory: 400,
+    commentsId: 'qtube_playlist__cm_abc', videos: [{ identifier: 'qtube_vid_a_1_metadata', service: 'DOCUMENT', name: 'Shahin', code: 'aaaaa' }] };
+  const f = fakeFetch({
+    '/arbitrary/PLAYLIST/Shahin/qtube_playlist_alt_abc': existing,
+    '/arbitrary/resources/search': (u) => (u.includes('service=PLAYLIST') ? [
+      { name: 'Shahin', identifier: 'qtube_playlist_alt_abc', metadata: { title: 'Alt' }, updated: 5 },
+      { name: 'Other', identifier: 'qtube_playlist_x_1' }, { name: 'Shahin', identifier: 'foreign_thing' }] : [])
+  });
+  const K = load({ fetch: f, bridge: async (p) => { sent.push(p); return true; } });
+  await K.bridge.detect();
+  const mine = await K.video.qtube.myPlaylists('Shahin');
+  assert.deepEqual(Array.from(mine, (p) => p.identifier), ['qtube_playlist_alt_abc']);
+  assert.ok(f.calls.some((u) => u.includes('identifier=qtube_playlist_') && u.includes('name=Shahin')));
+  const out = await K.video.qtube.publishBatch({ name: 'Shahin', videos: [{ title: 'Neu', blob: new Blob(['x']) }], playlist: { mode: 'existing', identifier: 'qtube_playlist_alt_abc' } });
+  const pl = sent.at(-1).resources[2];
+  assert.equal(pl.identifier, 'qtube_playlist_alt_abc');
+  const body = doc(pl);
+  assert.equal(body.title, 'Alt'); assert.equal(body.subcategory, 400); assert.equal(body.videos.length, 2);
+  assert.equal(body.videos[1].identifier, out.identifiers[0] + '_metadata');
+  const again = K.video.qtube.extendPlaylist('Shahin', 'qtube_playlist_alt_abc', existing, [existing.videos[0]]);
+  assert.equal(again.data.videos.length, 1, 'no duplicates');
+  assert.throws(() => K.video.qtube.extendPlaylist('Shahin', 'other_x', existing, []), { code: 'INVALID' });
+});
