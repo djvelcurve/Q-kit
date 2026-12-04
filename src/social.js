@@ -68,6 +68,40 @@
       data64: U.b64utf8(JSON.stringify(mail)), encrypt: true, publicKeys: [key] }, 120000);
   }
 
+  /* Incoming Q-Mails of one or more names – who wrote and when, without decrypting anything. Every mail to a name is
+   * a MAIL_PRIVATE resource whose identifier starts with the recipient's name and address suffix (see mailId), so a
+   * prefix search on the Core API finds them. Reading the content stays with Q-Mail.
+   * inbox(['Alice'], 'Q…', { since, limit }) -> [{ from, to, at, identifier }], newest first. since (ms) keeps only
+   * newer mails. Throws only when no name could be searched at all (e.g. no Core API). */
+  async function inbox(names, address, opts) {
+    opts = opts || {};
+    var list = [].concat(names || []).filter(function (n) { return typeof n === 'string' && n; }).slice(0, 10);
+    if (!list.length || !address) return [];
+    var since = Number(opts.since) || 0;
+    var limit = Math.min(Math.max(Math.floor(Number(opts.limit)) || 20, 1), 100);
+    var out = [], seen = {}, failed = 0, lastErr = null;
+    for (var i = 0; i < list.length; i++) {
+      var prefix = mailId(list[i], address, '');
+      var rows;
+      try {
+        rows = await B.api('/arbitrary/resources/search?service=MAIL_PRIVATE&identifier=' + U.enc(prefix) +
+          '&prefix=true&mode=ALL&excludeblocked=true&reverse=true&limit=' + limit);
+      } catch (e) { failed++; lastErr = e; continue; }
+      (Array.isArray(rows) ? rows : []).forEach(function (r) {
+        if (!r || typeof r.identifier !== 'string' || r.identifier.indexOf(prefix) !== 0 || typeof r.name !== 'string') return;
+        var key = r.name + '/' + r.identifier;
+        if (seen[key]) return;
+        seen[key] = true;
+        var at = Number(r.created) || 0;
+        if (at <= since) return;
+        out.push({ from: r.name, to: list[i], at: at, identifier: r.identifier });
+      });
+    }
+    if (failed === list.length) throw lastErr || K.error('NO_API', 'inbox: Core API not reachable');
+    out.sort(function (a, b) { return b.at - a.at; });
+    return out.slice(0, limit);
+  }
+
   /* qortal:// link to a resource, e.g. link('APP', 'NETFLIQS') or link('WEBSITE', 'Intro', null, 'docs'). */
   function link(service, name, identifier, path) {
     var l = 'qortal://' + service + '/' + name;
@@ -85,5 +119,5 @@
     return B.request({ action: 'OPEN_USER_LOOKUP', user: user }, 15000);
   }
 
-  K.social = { groupsOf: groupsOf, isMember: isMember, joinGroup: joinGroup, sendChat: sendChat, sendMail: sendMail, mailId: mailId, mailHtml: mailHtml, link: link, openTab: openTab, openUser: openUser };
+  K.social = { groupsOf: groupsOf, isMember: isMember, joinGroup: joinGroup, sendChat: sendChat, sendMail: sendMail, inbox: inbox, mailId: mailId, mailHtml: mailHtml, link: link, openTab: openTab, openUser: openUser };
 })(QKit);

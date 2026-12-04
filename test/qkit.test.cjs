@@ -438,3 +438,66 @@ test('sendMail publishes a Q-Mail in the format of Qortal Q-Mail', async () => {
   assert.equal(mail.textContentV2, '<p>Danke &lt;3</p><p><br></p><p>Weiter so</p>');
   assert.deepEqual(mail.generalData, { thread: [], threadV2: [] });
 });
+
+test('inbox lists incoming Q-Mails per name without decrypting, newest first, since filters', async () => {
+  const addr = 'QmyAddress0000000000000000000xyz123';
+  const prefix = (n) => '_mail_qortal_qmail_' + n + '_xyz123_mail_';
+  const f = fakeFetch({
+    '/arbitrary/resources/search': (p) => {
+      const u = new URL(p, 'http://n');
+      assert.equal(u.searchParams.get('service'), 'MAIL_PRIVATE');
+      assert.equal(u.searchParams.get('prefix'), 'true');
+      const id = u.searchParams.get('identifier');
+      if (id === prefix('Lumen')) return [
+        { name: 'Ann', identifier: prefix('Lumen') + 'aaaaaaaaaaaa', created: 3000 },
+        { name: 'Ann', identifier: prefix('Lumen') + 'aaaaaaaaaaaa', created: 3000 }, // doppelt
+        { name: 'Bob', identifier: prefix('Lumen') + 'bbbbbbbbbbbb', created: 1000 },
+        { name: 'Evil', identifier: '_mail_qortal_qmail_Other_xyz123_mail_x', created: 9000 }, // passt nicht zum Präfix
+        { identifier: prefix('Lumen') + 'noname', created: 5000 }
+      ];
+      if (id === prefix('Second')) return [{ name: 'Cy', identifier: prefix('Second') + 'cccccccccccc', created: 2000 }];
+      return [];
+    }
+  });
+  const K = load({ fetch: f });
+  await K.bridge.detect();
+  const all = await K.social.inbox(['Lumen', 'Second'], addr);
+  assert.deepEqual(Array.from(all, (m) => m.from + '>' + m.to), ['Ann>Lumen', 'Cy>Second', 'Bob>Lumen']);
+  assert.equal(all[0].at, 3000);
+  const fresh = await K.social.inbox(['Lumen', 'Second'], addr, { since: 1500 });
+  assert.deepEqual(Array.from(fresh, (m) => m.from), ['Ann', 'Cy']);
+  assert.deepEqual(Array.from(await K.social.inbox([], addr)), []);
+  assert.equal((await K.social.inbox(['Lumen'], addr, { limit: 1 })).length, 1);
+});
+
+test('inbox fails loudly only when nothing could be searched', async () => {
+  const K = load({ fetch: async () => { throw new Error('down'); } });
+  K.configure({ demo: false });
+  assert.equal(await K.bridge.detect(), 'offline');
+  await assert.rejects(K.social.inbox(['Lumen'], 'Qabc'), { code: 'NO_API' });
+});
+
+test('history reads recent QORT payments with direction and exact amounts', async () => {
+  const me = 'QmeAddress';
+  const f = fakeFetch({
+    '/transactions/search': (p) => {
+      const u = new URL(p, 'http://n');
+      assert.equal(u.searchParams.get('txType'), 'PAYMENT');
+      assert.equal(u.searchParams.get('address'), me);
+      assert.equal(u.searchParams.get('confirmationStatus'), 'BOTH');
+      return [
+        { type: 'PAYMENT', creatorAddress: 'Qother', recipient: me, amount: '1.50000000', timestamp: 200, signature: 's1', blockHeight: 5 },
+        { type: 'PAYMENT', creatorAddress: me, recipient: 'Qother', amount: '0.1', timestamp: 300, signature: 's2' },
+        { type: 'PAYMENT', creatorAddress: me, recipient: me, amount: '2', timestamp: 100, signature: 's3', blockHeight: 4 },
+        { type: 'ARBITRARY', creatorAddress: me, timestamp: 400 },
+        { type: 'PAYMENT', creatorAddress: 'Qx', recipient: me, amount: 'NaN', timestamp: 500 }
+      ];
+    }
+  });
+  const K = load({ fetch: f });
+  await K.bridge.detect();
+  const h = await K.pay.history(me, { limit: 10 });
+  assert.deepEqual(Array.from(h, (x) => x.dir + ' ' + x.amount + ' ' + x.confirmed), ['out 0.1 false', 'in 1.5 true', 'self 2 true']);
+  assert.equal(h[1].from, 'Qother');
+  await assert.rejects(K.pay.history(''), { code: 'INVALID' });
+});

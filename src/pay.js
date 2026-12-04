@@ -73,5 +73,29 @@
     return res;
   }
 
-  K.pay = { COINS: COINS, LIST: LIST, usable: usable, balance: balance, address: address, send: send };
+  /* Recent QORT payments of an address, read from the Core API (no dialog, also without a UI):
+   * history('Q…', { limit }) -> [{ dir: 'in'|'out'|'self', amount: '1.5', from, to, at, signature, confirmed }],
+   * newest first. Unconfirmed payments are included (confirmed: false). */
+  async function history(addr, opts) {
+    opts = opts || {};
+    if (!addr) throw K.error('INVALID', 'history needs an address');
+    var limit = Math.min(Math.max(Math.floor(Number(opts.limit)) || 20, 1), 100);
+    var r = await B.api('/transactions/search?txType=PAYMENT&address=' + U.enc(addr) + '&confirmationStatus=BOTH&limit=' + limit + '&reverse=true');
+    var out = [];
+    (Array.isArray(r) ? r : []).forEach(function (tx) {
+      if (!tx || tx.type !== 'PAYMENT') return;
+      var units = U.toUnits(tx.amount);
+      if (units == null) return;
+      var from = String(tx.creatorAddress || ''), to = String(tx.recipient || '');
+      out.push({
+        dir: from === addr && to === addr ? 'self' : to === addr ? 'in' : 'out',
+        amount: U.formatAmount(units), from: from, to: to, at: Number(tx.timestamp) || 0,
+        signature: String(tx.signature || ''), confirmed: tx.blockHeight != null
+      });
+    });
+    out.sort(function (a, b) { return b.at - a.at; });
+    return out;
+  }
+
+  K.pay = { COINS: COINS, LIST: LIST, usable: usable, balance: balance, address: address, send: send, history: history };
 })(QKit);
