@@ -35,7 +35,8 @@ const MODULES = [
   ['next', ['bridge']],
   ['qr', ['core']],
   ['payreq', ['util', 'pay', 'qr']],
-  ['network', ['bridge']]
+  ['network', ['bridge']],
+  ['video', ['qdn']]
 ];
 const DEPS = new Map(MODULES);
 

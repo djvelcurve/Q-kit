@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.13.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.14.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -75,6 +75,7 @@ const mode = await QKit.init({
 | `qr` | QR encoder without dependencies: `encode`, `svg`, `toCanvas`, `capacity` (byte mode, UTF-8, version 1–40, level L/M/Q/H) |
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
+| `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES` |
 
 ## Common patterns
 
@@ -190,6 +191,28 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
   flower, 7 flowers a bigger one, and no two cells ever overlap. `gosperClusters(n, level)` gives the flower centres for
   drawing the nested outlines (rotated by `level × 19.1°`).
 
+## Video: under the limit, not into mush
+
+Limits from the source code (Dec. 2026): Qortal Core caps every resource at 2 GiB, service `VIDEO` has no lower limit;
+Q-Tube accepts up to 2 GiB − 1 byte and rejects HEVC and MKV. `plan` only decides, the app encodes (e.g. WebCodecs):
+
+```js
+const p = QKit.video.plan({ size, duration, width, height, fps, videoCodec: 'hvc1.1.6', audioCodec: 'mp4a.40.2', audioBitrate, container: 'mov' },
+  { limit: QKit.video.LIMITS.QTUBE, codec: 'avc' });
+// p.action: 'keep' (fits and plays everywhere) | 'remux' (copy the picture into MP4) | 'encode'
+// p.width/height/videoBitrate/audio/estSize/grade ('excellent' … 'low'), p.reasons, p.warnings (HDR, LOW_QUALITY)
+const next = QKit.video.retry(p, src, opts, actualBytes);   // null when it fits, otherwise a lower, constant bitrate
+await QKit.video.qtube.publish({ name, title, description, category: 17, cover, extracts, file: { name, type, size }, duration, blob });
+```
+
+- Never larger than needed: the bitrate is capped by what the source holds (in H.264 terms, via codec efficiency) and by
+  twice YouTube's upload recommendation for that frame size – with `slim: true` by once that recommendation, which shrinks
+  bloated phone recordings without visible loss.
+- The frame only gets smaller when the budget runs short: below a minimum of bits per pixel (H.264 0.055, AV1 0.03) a
+  smaller, clean picture beats a large, blocky one.
+- `qtube.publish` writes the same two resources as Q-Tube (`DOCUMENT <id>_metadata` + `VIDEO <id>`, tag `qtube_vid_`) with
+  one confirmation; the file is handed over natively, without base64.
+
 ## Rules the kit enforces
 
 - `qortalRequest` is looked up as an identifier, not only on `window` (inside the Hub, `window.qortalRequest` is empty).
@@ -201,7 +224,7 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 109 tests
+npm test                              # builds qkit.js and runs 128 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.13.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.14.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -74,6 +74,7 @@ const mode = await QKit.init({
 | `qr` | QR-Encoder ohne Abhängigkeiten: `encode`, `svg`, `toCanvas`, `capacity` (Byte-Modus, UTF-8, Version 1–40, Stufe L/M/Q/H) |
 | `payreq` | Zahlungs-QR für alle Wallet-Coins: `build`, `parse`, `validateAddress` (mit Prüfsumme), `detect`, `forItem` (Preisliste), `fill` (Memo-Vorlage), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`, netzweite `minterLevels`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
+| `video` | Ein Video mit möglichst wenig sichtbarem Verlust unter ein Upload-Limit bringen: `plan` (behalten / umverpacken / neu kodieren, Bitrate, Bildgröße, Qualitätsstufe), `retry` (nach Überschreitung durch den Encoder), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube-Format: `qtube.publish`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES` |
 
 ## Typische Muster
 
@@ -189,6 +190,27 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
   bilden eine Blüte, 7 Blüten eine größere, und nie überlappen zwei Zellen. `gosperClusters(n, level)` liefert die
   Blütenmitten für die verschachtelten Umrisse (gedreht um `level × 19,1°`).
 
+## Video: unters Limit, nicht in den Matsch
+
+Limits aus dem Quellcode (Dez. 2026): Qortal Core begrenzt jede Ressource auf 2 GiB, Service `VIDEO` hat kein kleineres
+Limit; Q-Tube nimmt bis 2 GiB − 1 Byte und lehnt HEVC und MKV ab. `plan` entscheidet nur, kodieren tut die App (z. B. WebCodecs):
+
+```js
+const p = QKit.video.plan({ size, duration, width, height, fps, videoCodec: 'hvc1.1.6', audioCodec: 'mp4a.40.2', audioBitrate, container: 'mov' },
+  { limit: QKit.video.LIMITS.QTUBE, codec: 'avc' });
+// p.action: 'keep' (passt und läuft überall) | 'remux' (Bild unverändert in MP4) | 'encode'
+const next = QKit.video.retry(p, src, opts, tatsaechlicheBytes);   // null, wenn es passt, sonst niedrigere, konstante Bitrate
+await QKit.video.qtube.publish({ name, title, description, category: 17, cover, extracts, file: { name, type, size }, duration, blob });
+```
+
+- Nie größer als nötig: Die Bitrate ist begrenzt durch das, was die Quelle hergibt (in H.264-Werten über die Codec-Effizienz),
+  und durch das Doppelte der YouTube-Upload-Empfehlung für die Bildgröße – mit `slim: true` durch die Empfehlung selbst. Das
+  schrumpft aufgeblähte Handy-Aufnahmen ohne sichtbaren Verlust.
+- Das Bild wird nur kleiner, wenn das Budget knapp wird: Unter einer Mindestmenge Bits pro Pixel (H.264 0,055, AV1 0,03) sieht
+  ein kleineres, sauberes Bild besser aus als ein großes, blockiges.
+- `qtube.publish` schreibt dieselben zwei Ressourcen wie Q-Tube (`DOCUMENT <id>_metadata` + `VIDEO <id>`, Tag `qtube_vid_`)
+  mit einer Bestätigung; die Datei wird nativ übergeben, ohne Base64.
+
 ## Regeln, die das Kit durchsetzt
 
 - `qortalRequest` wird als Bezeichner gesucht, nicht nur auf `window` (im Hub ist `window.qortalRequest` leer).
@@ -201,7 +223,7 @@ const cells = QKit.network.gosper(view.countries[0].connected);   // [{ x, y, di
 
 ```sh
 cd kit
-npm test                              # baut qkit.js und lässt 109 Tests laufen
+npm test                              # baut qkit.js und lässt 128 Tests laufen
 bash test/extra/run.sh                # zusätzlich: QR gegen Referenz-Encoder, echte Scanner, verfälschte Kamerabilder
 python3 test/extra/qr-kasse-ui.py     # Browser-Test der QR-Kasse (Playwright)
 node build.mjs list                   # Module und Abhängigkeiten
