@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.15.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.16.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Adding it to an app
@@ -76,6 +76,7 @@ const mode = await QKit.init({
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 | `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.publishBatch` (several videos + playlist, one confirmation), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
+| `verify` | Evidence instead of success messages: `protocol` (criteria with method, expectation, observation and status PASS/FAIL/NOT_RUN/BLOCKED/N/A, overall result, `markdown` report), `qdn` (round trip after a publish: accepted → in a block → listed → READY → fresh read matches → no duplicates), `diff`, `signaturesOf`, `history` |
 
 ## Common patterns
 
@@ -218,6 +219,51 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
   in one `PUBLISH_MULTIPLE_QDN_RESOURCES`. Playlists list videos by their metadata DOCUMENT and share the 5-character code.
   Subcategories exist only for Movies, Series, Education and Anime; others are dropped.
 
+## Verify: evidence instead of success messages
+
+On Qortal, "saved" can mean several things, and each is its own piece of evidence. A UI that accepted a publish has not
+put it in a block; a node that lists the new time may still serve the old file (Fascicle ran into exactly that before 1.4.4).
+`verify.qdn` checks them one by one after a publish and writes a protocol:
+
+| Criterion | How | Passes when |
+|---|---|---|
+| `submitted` | the answer of the `publish` function | no error, no `false`, no `{ error }` |
+| `confirmed` | `GET /transactions/signature/<sig>` (signature from the answer) | `blockHeight > 0` – optional unless `confirmRequired` |
+| `listed` | search by name + service + identifier | a version from after the start (± `skew`) |
+| `available` | `/arbitrary/resource/status/…?build=true` | `READY` |
+| `content` | fresh read (private data: base64 + your `decode`) | equal to `expect` (`diff`, `ignore` paths) or your check function |
+| `unique` | search by `prefix` (optional) | at most `maxNew` new resources |
+
+```js
+const res = await QKit.verify.qdn({
+  service: 'JSON', identifier: QKit.qdn.ident('save'),
+  publish: () => QKit.qdn.saveMine('save', state),      // the module itself never publishes
+  expect: state, ignore: ['savedAt'],
+  prefix: 'myapp_save', maxNew: 1                         // optional duplicate check
+});
+res.overall;                       // 'verified' | 'partial' | 'unverified' | 'blocked'
+// private data: service 'DOCUMENT_PRIVATE', decode: async (b64) => { const d = await QKit.crypto.decrypt(b64); return JSON.parse(QKit.util.utf8b64(typeof d === 'string' ? d : d.data)); }
+
+// Any other check, same protocol and report:
+const p = QKit.verify.protocol('Checkout', { level: 'raised' });
+p.add('total', 'Total matches the price list', { expected: '12.50 QORT' });
+await p.check('total', () => ({ ok: sum === '12.50000000', observed: sum }));
+await QKit.verify.qdn({ protocol: p, service: 'JSON', identifier, expect: order });   // adds its rows to p
+console.log(p.finish() && p.markdown('en'));
+```
+
+- **Only "verified" when every required criterion passed.** A missing, skipped or timed-out check is `NOT_RUN` or
+  `BLOCKED`, never a pass. Without `expect` the content check stays `NOT_RUN`: a read alone proves nothing.
+- `BLOCKED` = could not be done (declined, unsupported, no bridge, timeout – check again later); `FAIL` = disproved.
+- **Demo is not live:** in demo mode the protocol says `scope: 'demo'` and the report names it. The demo node has no blocks
+  (`confirmed` is `N/A`).
+- **No payloads in reports:** only sizes, field counts and the first differing path with shortened values.
+- **Costs:** the module only reads. Every real publish costs a fee and goes through the app's own `publish` function
+  and the user's confirmation – do not publish just to test.
+- `finish()` stores the result in `history()` (last 20, in memory) and emits `verified`.
+- Not yet measured against a real Hub: whether `PUBLISH_QDN_RESOURCE` answers with a signature in every Qortal UI. Without
+  one, `confirmed` stays `NOT_RUN` with that reason.
+
 ## Rules the kit enforces
 
 - `qortalRequest` is looked up as an identifier, not only on `window` (inside the Hub, `window.qortalRequest` is empty).
@@ -229,7 +275,7 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 131 tests
+npm test                              # builds qkit.js and runs 148 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

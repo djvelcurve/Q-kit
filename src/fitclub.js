@@ -340,7 +340,25 @@
   /* Own result for a challenge. null = nothing logged yet; throws when it exists but cannot be read. */
   async function myResult(name, ch, o) {
     var obj = await readGroupDoc(name, resultId(ch.week, o), o);
-    return obj ? normResult(obj, ch) : null;
+    if(!obj)return null;
+    var result=normResult(obj,ch);
+    if(!result)throw K.error('INVALID','Published challenge result does not match the current challenge');
+    return result;
+  }
+
+  // A read-back must match the submitted version or demonstrably supersede it.
+  // Never infer success from the fee or from a locally cached total.
+  function resultStatus(remote, submitted) {
+    if (!submitted) return remote ? 'verified' : 'empty';
+    if (!remote || remote.week !== submitted.week || remote.cid !== submitted.cid) return 'pending';
+    if (remote.ts === submitted.ts && remote.value === submitted.value && remote.note === submitted.note) return 'verified';
+    return remote.ts > submitted.ts ? 'superseded' : 'pending';
+  }
+  async function verifyResult(name,ch,submitted,o) {
+    try {
+      var remote=await myResult(name,ch,o);
+      return { status:resultStatus(remote,submitted), remote:remote };
+    } catch(e) { return {status:'pending',remote:null,error:String(e.message||e)}; }
   }
 
   /* Publish a new weekly total. opts.request replaces the bridge call (apps that queue their confirmation dialogs). */
@@ -350,7 +368,7 @@
     var obj = normResult({ week: ch.week, cid: ch.id, value: value }, ch);
     if (!obj) throw K.error('INVALID', 'Invalid result for this challenge');
     if (ch.week !== week().key) throw K.error('INVALID', 'This challenge week is over');
-    var body = { v: 1, week: ch.week, cid: ch.id, value: obj.value, note: String(note || '').slice(0, 140), ts: Date.now() };
+    var body = { v: 1, week: ch.week, cid: ch.id, value: obj.value, note: String(note || '').slice(0, 140), ts: Number.isFinite(c.submittedAt) ? c.submittedAt : Date.now() };
     var data64 = await K.crypto.encryptForGroup(c.groupId, body, false, { refreshCache: true });
     if (typeof data64 !== 'string' || !data64.length) throw K.error('INVALID', 'Encryption returned nothing');
     var send = c.request || function (p) { return B.request(p); };
@@ -394,7 +412,7 @@
     builtin: builtin, normLib: normLib, rotation: rotation, resolve: resolve, challenge: challenge,
     resultId: resultId, normResult: normResult, step: step, addTo: addTo,
     membership: membership, adminNames: adminNames, readGroupDoc: readGroupDoc, library: library,
-    myResult: myResult, saveResult: saveResult, overview: overview, appLink: appLink, buyLink: buyLink,
+    myResult: myResult, saveResult: saveResult, verifyResult: verifyResult, resultStatus: resultStatus, overview: overview, appLink: appLink, buyLink: buyLink,
     admins: admins, isAdmin: isAdmin, showcaseId: showcaseId, showcaseDoc: showcaseDoc, showcaseResource: showcaseResource,
     readShowcase: readShowcase, showcaseState: showcaseState, joinRequests: joinRequests, invite: invite, join: join, _raw: function () { return clone(RAW); }
   };

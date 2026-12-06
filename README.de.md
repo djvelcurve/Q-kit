@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.15.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.16.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Einbinden
 
@@ -75,6 +75,7 @@ const mode = await QKit.init({
 | `payreq` | Zahlungs-QR für alle Wallet-Coins: `build`, `parse`, `validateAddress` (mit Prüfsumme), `detect`, `forItem` (Preisliste), `fill` (Memo-Vorlage), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`, netzweite `minterLevels`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
 | `video` | Ein Video mit möglichst wenig sichtbarem Verlust unter ein Upload-Limit bringen: `plan` (behalten / umverpacken / neu kodieren, Bitrate, Bildgröße, Qualitätsstufe), `retry` (nach Überschreitung durch den Encoder), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube-Format: `qtube.publish`, `qtube.publishBatch` (mehrere Videos + Playlist, eine Bestätigung), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
+| `verify` | Nachweis statt Erfolgsmeldung: `protocol` (Kriterien mit Prüfverfahren, Erwartung, Beobachtung und Status PASS/FAIL/NOT_RUN/BLOCKED/N/A, Gesamtstatus, Bericht per `markdown`), `qdn` (Gegenprobe nach dem Veröffentlichen: angenommen → im Block → gelistet → READY → frisch gelesen gleich → keine Duplikate), `diff`, `signaturesOf`, `history` |
 
 ## Typische Muster
 
@@ -216,6 +217,51 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
   Doppelten) in einem `PUBLISH_MULTIPLE_QDN_RESOURCES`. Playlists verweisen auf das Metadaten-DOCUMENT jedes Videos samt
   5-stelligem Code. Unterkategorien gibt es nur bei Movies, Series, Education und Anime; andere werden verworfen.
 
+## Verify: Nachweis statt Erfolgsmeldung
+
+„Gespeichert“ kann auf Qortal mehreres heißen, und jedes ist ein eigener Nachweis. Hat die Oberfläche eine Veröffentlichung
+angenommen, steht sie noch in keinem Block; listet der Node die neue Zeit, kann er trotzdem die alte Datei ausliefern (genau
+das passierte Fascicle vor 1.4.4). `verify.qdn` prüft nach dem Veröffentlichen eins nach dem anderen und schreibt ein Protokoll:
+
+| Kriterium | Wie | Bestanden, wenn |
+|---|---|---|
+| `submitted` | Antwort der `publish`-Funktion | kein Fehler, kein `false`, kein `{ error }` |
+| `confirmed` | `GET /transactions/signature/<sig>` (Signatur aus der Antwort) | `blockHeight > 0` – optional, außer mit `confirmRequired` |
+| `listed` | Suche nach Name + Service + Identifier | eine Version von nach dem Start (± `skew`) |
+| `available` | `/arbitrary/resource/status/…?build=true` | `READY` |
+| `content` | frisch gelesen (private Daten: base64 + eigenes `decode`) | gleich `expect` (`diff`, Pfade in `ignore`) oder eigene Prüffunktion |
+| `unique` | Suche nach `prefix` (optional) | höchstens `maxNew` neue Ressourcen |
+
+```js
+const res = await QKit.verify.qdn({
+  service: 'JSON', identifier: QKit.qdn.ident('save'),
+  publish: () => QKit.qdn.saveMine('save', state),      // das Modul selbst veröffentlicht nie
+  expect: state, ignore: ['savedAt'],
+  prefix: 'myapp_save', maxNew: 1                         // optional: Duplikate finden
+});
+res.overall;                       // 'verified' | 'partial' | 'unverified' | 'blocked'
+// private Daten: service 'DOCUMENT_PRIVATE', decode: async (b64) => { const d = await QKit.crypto.decrypt(b64); return JSON.parse(QKit.util.utf8b64(typeof d === 'string' ? d : d.data)); }
+
+// Jede andere Prüfung, gleiches Protokoll und gleicher Bericht:
+const p = QKit.verify.protocol('Kasse', { level: 'erhöht' });
+p.add('total', 'Summe passt zur Preisliste', { expected: '12.50 QORT' });
+await p.check('total', () => ({ ok: sum === '12.50000000', observed: sum }));
+await QKit.verify.qdn({ protocol: p, service: 'JSON', identifier, expect: order });   // hängt seine Zeilen an p an
+console.log(p.finish() && p.markdown('de'));
+```
+
+- **„verified“ nur, wenn jedes erforderliche Kriterium bestanden ist.** Eine fehlende, übersprungene oder abgelaufene
+  Prüfung ist `NOT_RUN` oder `BLOCKED`, nie bestanden. Ohne `expect` bleibt die Inhaltsprüfung `NOT_RUN`: Lesen allein beweist nichts.
+- `BLOCKED` = nicht durchführbar (abgelehnt, nicht unterstützt, keine Bridge, Zeit abgelaufen – später erneut prüfen); `FAIL` = widerlegt.
+- **Demo ist nicht live:** im Demo-Modus steht im Protokoll `scope: 'demo'`, der Bericht nennt es. Der Demo-Node kennt keine
+  Blöcke (`confirmed` ist `N/A`).
+- **Keine Nutzdaten im Bericht:** nur Größen, Feldanzahl und der erste abweichende Pfad mit gekürzten Werten.
+- **Kosten:** das Modul liest nur. Jede echte Veröffentlichung kostet eine Gebühr und läuft über die `publish`-Funktion der
+  App und die Bestätigung des Nutzers – nicht nur zum Testen veröffentlichen.
+- `finish()` legt das Ergebnis in `history()` ab (letzte 20, im Speicher) und sendet `verified`.
+- Noch nicht im echten Hub gemessen: ob `PUBLISH_QDN_RESOURCE` in jeder Qortal-Oberfläche mit einer Signatur antwortet. Ohne
+  Signatur bleibt `confirmed` mit diesem Grund auf `NOT_RUN`.
+
 ## Regeln, die das Kit durchsetzt
 
 - `qortalRequest` wird als Bezeichner gesucht, nicht nur auf `window` (im Hub ist `window.qortalRequest` leer).
@@ -228,7 +274,7 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
 
 ```sh
 cd kit
-npm test                              # baut qkit.js und lässt 131 Tests laufen
+npm test                              # baut qkit.js und lässt 148 Tests laufen
 bash test/extra/run.sh                # zusätzlich: QR gegen Referenz-Encoder, echte Scanner, verfälschte Kamerabilder
 python3 test/extra/qr-kasse-ui.py     # Browser-Test der QR-Kasse (Playwright)
 node build.mjs list                   # Module und Abhängigkeiten

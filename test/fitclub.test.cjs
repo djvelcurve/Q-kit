@@ -241,3 +241,5 @@ test('admin: isAdmin, showcaseState, join requests of holders only and not yet i
   await assert.rejects(K.fitclub.invite('Qholder', { request: async () => ({ error: 'nope' }) }), { code: 'REJECTED' });
   await assert.rejects(K.fitclub.join({ request: async () => false }), { code: 'REJECTED' });
 });
+
+ test('result verification distinguishes stale, matching and newer revisions without writing', async()=>{ const wk=load().fitclub.week().key;const ch={id:'c',week:wk,unit:'days'};const submitted={week:wk,cid:'c',value:4,note:'',ts:20}; const K=load({bridge:bridge([]),fetch:node({result:{...submitted,value:3,ts:10}})});await K.bridge.detect();assert.equal((await K.fitclub.verifyResult('Me',ch,submitted)).status,'pending');assert.equal(K.fitclub.resultStatus(submitted,submitted),'verified');assert.equal(K.fitclub.resultStatus({...submitted,value:2,ts:21},submitted),'superseded');assert.equal(K.fitclub.resultStatus({...submitted,value:3},submitted),'pending');assert.equal(K.fitclub.resultStatus(null,submitted),'pending');});
