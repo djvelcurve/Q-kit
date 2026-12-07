@@ -9,6 +9,10 @@ design stay with each app.
 Version 0.16.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
+## Intent-driven UX
+
+All Q-Apps using this ecosystem should follow the [QKit UX Standard](UX-STANDARD.md): one clear action per intent, immediate truthful feedback, safe transaction lifecycles and progressive disclosure. It is a behavior standard, not a visual UI kit.
+
 ## Adding it to an app
 
 Q-Apps are usually a single `index.html`, so the kit is embedded into that file at build time:

@@ -8,6 +8,10 @@ Design bleiben Sache der einzelnen App.
 
 Stand: 0.16.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
+## Absichtsorientierte Bedienung
+
+Für alle Q-Apps dieses Ökosystems gilt der [QKit UX-Standard](UX-STANDARD.md): eine klare Aktion pro Absicht, sofortige ehrliche Rückmeldung, sichere Transaktionsabläufe und schrittweise Offenlegung von Komplexität. Das ist ein Verhaltensstandard, kein visueller UI-Baukasten.
+
 ## Einbinden
 
 Q-Apps sind meist eine einzelne `index.html`. Das Kit wird deshalb beim Bauen in die Datei eingebettet:
