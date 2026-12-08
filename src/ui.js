@@ -80,7 +80,7 @@
     '.qk-dlg-wrap.qk-in{opacity:1}' +
     '.qk-dlg{width:min(420px,100%);background:var(--qk-dlg-bg,Canvas);color:var(--qk-dlg-fg,CanvasText);' +
     'border:1px solid var(--qk-dlg-line,rgba(127,127,127,.25));border-radius:var(--qk-dlg-radius,16px);padding:20px;' +
-    'box-shadow:0 18px 60px rgba(0,0,0,.35);font:inherit;transform:translateY(8px) scale(.98);transition:transform .15s}' +
+    'box-shadow:0 18px 60px rgba(0,0,0,.35);font:inherit;max-height:85dvh;overflow:auto;transform:translateY(8px) scale(.98);transition:transform .15s}' +
     '.qk-dlg-wrap.qk-in .qk-dlg{transform:none}' +
     '.qk-dlg-msg{margin:0 0 16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}' +
     '.qk-dlg-field{display:block;width:100%;box-sizing:border-box;margin:0 0 16px;padding:10px 12px;font:inherit;color:inherit;' +
@@ -141,9 +141,9 @@
       dlg.appendChild(msg);
       var field = null;
       if (kind === 'prompt') {
-        field = document.createElement('input');
+        field = document.createElement(opts.multiline ? 'textarea' : 'input');
         field.className = 'qk-dlg-field';
-        field.type = 'text';
+        if (opts.multiline) { field.rows = 5; } else field.type = 'text';
         field.value = value == null ? '' : String(value);
         if (opts.placeholder) field.setAttribute('placeholder', opts.placeholder);
         if (opts.maxLength) field.setAttribute('maxlength', String(opts.maxLength));
@@ -181,6 +181,7 @@
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(cancelValue); }
         else if (e.key === 'Enter') {
+          if (opts.multiline && e.target === field && !e.ctrlKey && !e.metaKey) return;
           e.preventDefault(); e.stopPropagation();
           if (cancelBtn && e.target === cancelBtn) close(cancelValue); else accept();
         }

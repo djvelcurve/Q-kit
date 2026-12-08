@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.16.0 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.17.1 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -296,3 +296,15 @@ The source is `src/`; `qkit.js` is the build output and is checked in so apps ca
 ## License
 
 MIT – see [LICENSE](LICENSE).
+
+## UX contract and bug feedback
+
+All Q-Apps follow the [QKit UX Contract](UX-CONTRACT.md). Use `QKit.ux.action(button, {run, verify, labels, onState})` for single-flight actions. Supply `verify` for confirmed success and reconcile uncertain results before retrying. Bind an existing app-styled button:
+
+```js
+QKit.ux.bindReport(document.querySelector('#report-bug'), {
+  app: 'Fascicle', version: '1.23.5'
+});
+```
+
+The recipient is the host-injected published Qortal name (`_qdnName`), not the developer or the active account. Q-Mail resolves the current owner and public key at send time, so name transfers require no app update. Legacy `to` and `supportName` are ignored for bug reports. If the publication context is missing or not an APP/WEBSITE, do not send or guess a recipient. The user previews and confirms an encrypted Q-Mail. Only app/version/QKit/mode and their own text are included. Accepted publish means submitted, not delivered. Build with `--modules ux`. Existing apps require integration and rebuild.

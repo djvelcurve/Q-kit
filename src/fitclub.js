@@ -11,7 +11,7 @@
  *   - New members: a token holder asks to join the closed group (JOIN_GROUP), an admin invites them (INVITE_TO_GROUP),
  *     which makes the request a membership. A holder who was invited first joins at once.
  *   - Each member's result is ONE document per week, `<prefix>-cr-<week>`, encrypted for the same group:
- *     { v:1, week, cid, value, note, ts }. `value` is the week's total, so logging more means publishing a new total.
+ *     { v:1, week, cid, value, note, ts, loggedDays? }. Optional UTC dates record individually verified days; legacy totals may have unattributed days. `value` is the week's total, so logging more means publishing a new total.
  * Taking part needs the club token and membership in the group (only members can decrypt).
  * The built-in library must stay identical to RAW_LIB in the Fitness Club app – test/fitclub.test.cjs compares them. */
 (function (K) {
@@ -164,13 +164,40 @@
 
   /* ---------- results ---------- */
   function resultId(key, o) { return cfg(o).prefix + '-cr-' + key; }
+  // Dates are explicit evidence, never inferred from the revision timestamp.
+  function normalizeLoggedDays(days, wk, value) {
+    if (!Array.isArray(days) || days.length > value || days.length > 7) return null;
+    var seen = new Set();
+    for (var day of days) {
+      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+      var d = new Date(day + 'T00:00:00Z');
+      if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== day || week(d).key !== wk || seen.has(day)) return null;
+      seen.add(day);
+    }
+    return Array.from(seen).sort();
+  }
+  function dayEvidence(result, day) {
+    if (!result || !result.value) return 'not-counted';
+    var dates = result.loggedDays || [];
+    if (dates.indexOf(day) >= 0) return 'counted';
+    if (dates.length === result.value) return 'not-counted';
+    var stamp = new Date(result.ts);
+    // A legacy/manual total revised today may include today; do not assume either way.
+    return !result.ts || !Number.isFinite(stamp.getTime()) || stamp.toISOString().slice(0,10) >= day ? 'unknown' : 'not-counted';
+  }
   /* A result counts only for this week's challenge, with a sane value for its unit. */
   function normResult(obj, ch) {
     if (!obj || !ch || obj.week !== ch.week || obj.cid !== ch.id || !validNumber(obj.value)) return null;
     var v = Number(obj.value);
     if (ch.unit === 'days' && v > 7) return null;
     if ((ch.unit === 'reps' || ch.unit === 'days') && !Number.isInteger(v)) return null;
-    return { week: obj.week, cid: obj.cid, value: v, note: String(obj.note || '').slice(0, 140), ts: Number(obj.ts) || 0 };
+    var result = { week: obj.week, cid: obj.cid, value: v, note: String(obj.note || '').slice(0, 140), ts: Number(obj.ts) || 0 };
+    if (ch.unit === 'days' && obj.loggedDays !== undefined) {
+      var dates = normalizeLoggedDays(obj.loggedDays, ch.week, v);
+      if (!dates) return null;
+      result.loggedDays = dates;
+    }
+    return result;
   }
   /* Steps of a unit for inputs and rounding: whole reps/days, tenths of minutes/km. */
   function step(unit) { return unit === 'km' || unit === 'min' ? 0.1 : 1; }
@@ -351,7 +378,7 @@
   function resultStatus(remote, submitted) {
     if (!submitted) return remote ? 'verified' : 'empty';
     if (!remote || remote.week !== submitted.week || remote.cid !== submitted.cid) return 'pending';
-    if (remote.ts === submitted.ts && remote.value === submitted.value && remote.note === submitted.note) return 'verified';
+    if (remote.ts === submitted.ts && remote.value === submitted.value && remote.note === submitted.note && JSON.stringify(remote.loggedDays || []) === JSON.stringify(submitted.loggedDays || [])) return 'verified';
     return remote.ts > submitted.ts ? 'superseded' : 'pending';
   }
   async function verifyResult(name,ch,submitted,o) {
@@ -365,17 +392,18 @@
   async function saveResult(name, ch, value, note, o) {
     var c = cfg(o);
     if (!name) throw K.error('NO_NAME', 'Logging a result needs a registered name');
-    var obj = normResult({ week: ch.week, cid: ch.id, value: value }, ch);
+    var obj = normResult({ week: ch.week, cid: ch.id, value: value, loggedDays: c.loggedDays }, ch);
     if (!obj) throw K.error('INVALID', 'Invalid result for this challenge');
     if (ch.week !== week().key) throw K.error('INVALID', 'This challenge week is over');
     var body = { v: 1, week: ch.week, cid: ch.id, value: obj.value, note: String(note || '').slice(0, 140), ts: Number.isFinite(c.submittedAt) ? c.submittedAt : Date.now() };
+    if (obj.loggedDays !== undefined) body.loggedDays = obj.loggedDays;
     var data64 = await K.crypto.encryptForGroup(c.groupId, body, false, { refreshCache: true });
     if (typeof data64 !== 'string' || !data64.length) throw K.error('INVALID', 'Encryption returned nothing');
     var send = c.request || function (p) { return B.request(p); };
     var res = await send({ action: 'PUBLISH_QDN_RESOURCE', name: name, service: c.service, identifier: resultId(ch.week, c), data64: data64 });
     // Some UIs answer a failed publish instead of rejecting it; an app's own request function may pass that through.
     checkAnswer(res, 'Publishing');
-    return { week: body.week, cid: body.cid, value: body.value, note: body.note, ts: body.ts };
+    return normResult(body, ch);
   }
 
   /* Everything an app needs for a small challenge card, in one call:
@@ -410,7 +438,7 @@
     CLUB: Object.freeze(Object.assign({}, CLUB)), UNITS: UNITS, CATS: CATS,
     week: week, daysLeft: daysLeft, weekSerial: weekSerial,
     builtin: builtin, normLib: normLib, rotation: rotation, resolve: resolve, challenge: challenge,
-    resultId: resultId, normResult: normResult, step: step, addTo: addTo,
+    resultId: resultId, normResult: normResult, normalizeLoggedDays: normalizeLoggedDays, dayEvidence: dayEvidence, step: step, addTo: addTo,
     membership: membership, adminNames: adminNames, readGroupDoc: readGroupDoc, library: library,
     myResult: myResult, saveResult: saveResult, verifyResult: verifyResult, resultStatus: resultStatus, overview: overview, appLink: appLink, buyLink: buyLink,
     admins: admins, isAdmin: isAdmin, showcaseId: showcaseId, showcaseDoc: showcaseDoc, showcaseResource: showcaseResource,

@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.16.0 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.17.1 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -292,3 +292,15 @@ Actions das laufende UI wirklich anbietet – inklusive solcher, die das Kit noc
 
 Quelle ist `src/`; `qkit.js` ist das Bauergebnis und wird mit eingecheckt, damit Apps es ohne Node nutzen können.
 Lizenz: MIT.
+
+## UX-Vertrag und Fehlerberichte
+
+Der [QKit UX Contract](UX-CONTRACT.md) gilt für alle Q-Apps. `QKit.ux.action(button, {run, verify, labels, onState})` verhindert parallele Aktionen; `verify` prüft den Erfolg. Unklare Ergebnisse vor erneuter Publikation prüfen. Einen Button im eigenen App-Stil so anbinden:
+
+```js
+QKit.ux.bindReport(document.querySelector('#report-bug'), {
+  app: 'Fascicle', version: '1.23.5'
+});
+```
+
+Empfänger ist der von Qortal bereitgestellte veröffentlichte Name (`_qdnName`), nicht der Entwickler oder das aktive Nutzerkonto. Q-Mail ermittelt beim Senden den aktuellen Eigentümer und öffentlichen Schlüssel. Bei Namensübertragung ist kein App-Update nötig. Alte `to`- und `supportName`-Angaben werden bei Fehlerberichten ignoriert. Ohne gültigen Veröffentlichungskontext nicht senden und keinen Empfänger raten. Nutzer prüfen und bestätigen ihre verschlüsselte Q-Mail; enthalten sind nur App, Version, QKit, Modus und selbst eingegebener Text. Publikation ist keine bestätigte Zustellung. Einbinden mit `--modules ux`. Bestehende Apps separat integrieren und bauen.

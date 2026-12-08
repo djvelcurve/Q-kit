@@ -243,3 +243,17 @@ test('admin: isAdmin, showcaseState, join requests of holders only and not yet i
 });
 
  test('result verification distinguishes stale, matching and newer revisions without writing', async()=>{ const wk=load().fitclub.week().key;const ch={id:'c',week:wk,unit:'days'};const submitted={week:wk,cid:'c',value:4,note:'',ts:20}; const K=load({bridge:bridge([]),fetch:node({result:{...submitted,value:3,ts:10}})});await K.bridge.detect();assert.equal((await K.fitclub.verifyResult('Me',ch,submitted)).status,'pending');assert.equal(K.fitclub.resultStatus(submitted,submitted),'verified');assert.equal(K.fitclub.resultStatus({...submitted,value:2,ts:21},submitted),'superseded');assert.equal(K.fitclub.resultStatus({...submitted,value:3},submitted),'pending');assert.equal(K.fitclub.resultStatus(null,submitted),'pending');});
+
+test('explicit day evidence survives note edits and rejects duplicate or out-of-week dates',()=>{
+  const K=load(), wk='2026w50', ch={id:'water',week:wk,unit:'days'};
+  const today='2026-12-08', yesterday='2026-12-07', ts=Date.parse(today+'T05:30:00Z');
+  const legacy={week:wk,cid:ch.id,value:1,note:'edited',ts};
+  assert.equal(K.fitclub.dayEvidence(legacy,today),'unknown');
+  assert.equal(K.fitclub.dayEvidence({...legacy,loggedDays:[yesterday]},today),'not-counted');
+  assert.equal(K.fitclub.dayEvidence({...legacy,loggedDays:[today]},today),'counted');
+  assert.equal(K.fitclub.normResult({...legacy,loggedDays:[today,today],value:2},ch),null);
+  assert.equal(K.fitclub.normResult({...legacy,loggedDays:['2026-12-06']},ch),null);
+  assert.equal(K.fitclub.normResult({...legacy,loggedDays:[today,yesterday]},ch),null);
+  assert.equal(K.fitclub.resultStatus({...legacy,loggedDays:[yesterday]},{...legacy,loggedDays:[today]}),'pending');
+  assert.equal(K.fitclub.resultStatus({...legacy,loggedDays:[today]},{...legacy,loggedDays:[today]}),'verified');
+});

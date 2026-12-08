@@ -4,7 +4,7 @@ var QKit = (function () {
   'use strict';
 
   var K = {
-    version: '0.16.0',
+    version: '0.17.1',
     config: {
       app: 'app',            // short app id, used in logs
       prefix: 'app_',        // QDN identifier prefix for everything this app publishes
@@ -17,7 +17,7 @@ var QKit = (function () {
   };
 
   /* Errors carry a stable .code so UIs can react without parsing messages.
-   * Codes: NO_BRIDGE, NO_API, TIMEOUT, DECLINED, UNSUPPORTED, NO_ACCOUNT, NO_NAME, INVALID, HTTP, ERROR */
+   * Codes: NO_BRIDGE, NO_API, TIMEOUT, DECLINED, UNSUPPORTED, NO_ACCOUNT, NO_NAME, NO_APP_NAME, INVALID, HTTP, ERROR */
   function QKitError(code, message, extra) {
     var e = new Error(message || code);
     e.name = 'QKitError';
