@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.17.1 · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.18.0 (the `qkit.js` bundle is unchanged at 0.17.1; new: `torq-standard/`) · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -267,6 +267,34 @@ console.log(p.finish() && p.markdown('en'));
 - `finish()` stores the result in `history()` (last 20, in memory) and emits `verified`.
 - Not yet measured against a real Hub: whether `PUBLISH_QDN_RESOURCE` answers with a signature in every Qortal UI. Without
   one, `confirmed` stays `NOT_RUN` with that reason.
+
+## Torq Standard: shared comments and link cards
+
+`torq-standard/` holds the [Torq Standard](torq-standard/torq-standard.md) (draft v1, 2026-12-09): **comments** (`tqc1`,
+one COMMENT thread per item that Torq and every other app read and write) and **link cards** (`tqe1`, a JSON manifest
+under the app's name that turns `qortal://APP/{name}/{path}` links into cards in Torq).
+
+- `torq-standard-comments.mjs`, `torq-standard-embeds.mjs`: Torq's reference modules, **unchanged**. Their keys are
+  checked against the test vectors of the spec (section 16) in `torq-standard.test.mjs`.
+- `tqc-client.mjs`: the glue an app needs on top – `readThread(subject)` (one Core API search, bodies only where the
+  description says so; works without the bridge), `commentRequest` / `editRequest` / `deleteRequest` (qortalRequest
+  payloads; the first comment of a thread also carries the subject record), `fitsOnChain(text)` for the comment box,
+  `manifestRequest(appName, manifest)` and `readManifest(appName)`.
+
+These are ES modules for apps with a bundler (Vite); they are not part of `qkit.js`.
+
+```js
+import { subjects } from '../../kit/torq-standard/torq-standard-comments.mjs'
+import { readThread, commentRequest } from '../../kit/torq-standard/tqc-client.mjs'
+
+const subject = subjects.qdn('DOCUMENT', ownerName, identifier)   // the resource that IS the item
+const thread = await readThread(subject, { owner: ownerName })
+const req = await commentRequest({ myName, subject, text, subjectOwner: ownerName, hasSubjectRecord: thread.hasSubjectRecord })
+await qortalRequest(req)
+```
+
+Rules from the spec: comment text and card fields are plain text, never HTML; pictures only from Qortal; never set a
+title; send the description on every publish. COMMENT refuses encrypted data, so private content keeps its own format.
 
 ## Rules the kit enforces
 

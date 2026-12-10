@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.17.1 · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.18.0 (Bundle `qkit.js` unverändert 0.17.1; neu: `torq-standard/`) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -265,6 +265,25 @@ console.log(p.finish() && p.markdown('de'));
 - `finish()` legt das Ergebnis in `history()` ab (letzte 20, im Speicher) und sendet `verified`.
 - Noch nicht im echten Hub gemessen: ob `PUBLISH_QDN_RESOURCE` in jeder Qortal-Oberfläche mit einer Signatur antwortet. Ohne
   Signatur bleibt `confirmed` mit diesem Grund auf `NOT_RUN`.
+
+## Torq-Standard: gemeinsame Kommentare und Link-Karten
+
+`torq-standard/` enthält den [Torq-Standard](torq-standard/torq-standard.md) (Entwurf v1, 09.12.2026): **Kommentare**
+(`tqc1`, ein COMMENT-Thread pro Sache, den Torq und jede andere App lesen und schreiben) und **Link-Karten** (`tqe1`,
+ein JSON-Manifest unter dem App-Namen, das Links `qortal://APP/{name}/{pfad}` in Torq als Karte zeigt).
+
+- `torq-standard-comments.mjs`, `torq-standard-embeds.mjs`: die Referenzmodule von Torq, **unverändert**. Ihre Schlüssel
+  prüft `torq-standard.test.mjs` gegen die Testvektoren der Spezifikation (Abschnitt 16).
+- `tqc-client.mjs`: was eine App darüber braucht – `readThread(subject)` (eine Suche über die Core-API, Inhalte nur, wo
+  die Beschreibung es verlangt; geht ohne Bridge), `commentRequest` / `editRequest` / `deleteRequest` (Payloads für
+  qortalRequest; der erste Kommentar eines Threads bringt den Subject-Record mit), `fitsOnChain(text)` für das
+  Kommentarfeld, `manifestRequest(appName, manifest)` und `readManifest(appName)`.
+
+Das sind ES-Module für Apps mit Bundler (Vite); sie gehören nicht zu `qkit.js`. Beispiel siehe englisches README.
+
+Regeln der Spezifikation: Kommentartext und Kartenfelder nur als Klartext, nie als HTML; Bilder nur aus Qortal; nie einen
+Titel setzen; die Beschreibung bei jedem Publish mitsenden. COMMENT nimmt keine verschlüsselten Daten an – private
+Inhalte behalten ihr eigenes Format.
 
 ## Regeln, die das Kit durchsetzt
 
