@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.18.0 (Bundle `qkit.js` unverändert 0.17.1; neu: `torq-standard/`) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.18.1 (`social.link` kodiert Name, Identifier und Pfad, z. B. `qortal://APP/Linqs/Simon%20James`) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 

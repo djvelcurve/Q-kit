@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.18.0 (the `qkit.js` bundle is unchanged at 0.17.1; new: `torq-standard/`) · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.18.1 (`social.link` now percent-encodes name, identifier and path, e.g. `qortal://APP/Linqs/Simon%20James`) · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX

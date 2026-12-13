@@ -501,3 +501,11 @@ test('history reads recent QORT payments with direction and exact amounts', asyn
   assert.equal(h[1].from, 'Qother');
   await assert.rejects(K.pay.history(''), { code: 'INVALID' });
 });
+
+test('social.link kodiert Leerzeichen und Sonderzeichen (Regression 0.18.1)', () => {
+  const K = load({});
+  assert.equal(K.social.link('APP', 'NETFLIQS'), 'qortal://APP/NETFLIQS');
+  assert.equal(K.social.link('APP', 'Linqs', 'Simon James'), 'qortal://APP/Linqs/Simon%20James');
+  assert.equal(K.social.link('APP', 'Qortal World', null, '/island/My Name'), 'qortal://APP/Qortal%20World/island/My%20Name');
+  assert.equal(K.social.link('WEBSITE', 'Intro', null, 'docs'), 'qortal://WEBSITE/Intro/docs');
+});

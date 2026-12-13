@@ -4,7 +4,7 @@ var QKit = (function () {
   'use strict';
 
   var K = {
-    version: '0.17.1',
+    version: '0.18.1',
     config: {
       app: 'app',            // short app id, used in logs
       prefix: 'app_',        // QDN identifier prefix for everything this app publishes

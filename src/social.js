@@ -102,11 +102,13 @@
     return out.slice(0, limit);
   }
 
-  /* qortal:// link to a resource, e.g. link('APP', 'NETFLIQS') or link('WEBSITE', 'Intro', null, 'docs'). */
+  /* qortal:// link to a resource, e.g. link('APP', 'NETFLIQS') or link('WEBSITE', 'Intro', null, 'docs').
+   * Name, identifier and each path segment are percent-encoded: link('APP', 'Linqs', 'Simon James')
+   * gives qortal://APP/Linqs/Simon%20James – a raw space would cut the link off in posts and chats. */
   function link(service, name, identifier, path) {
-    var l = 'qortal://' + service + '/' + name;
-    if (identifier) l += '/' + identifier;
-    if (path) l += '/' + String(path).replace(/^\/+/, '');
+    var l = 'qortal://' + service + '/' + encodeURIComponent(String(name));
+    if (identifier) l += '/' + encodeURIComponent(String(identifier));
+    if (path) l += '/' + String(path).replace(/^\/+/, '').split('/').map(function (x) { return encodeURIComponent(x); }).join('/');
     return l;
   }
 
