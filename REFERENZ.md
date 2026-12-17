@@ -65,6 +65,8 @@ Per `postMessage`, im Kit als `QKit.on('host:<ACTION>', fn)`:
 
 - `qortalRequest` ist eine `const`, kein `window`-Eigenschaft; Kontextwerte `_qdnName`, `_qdnService`,
   `_qdnIdentifier`, `_qdnPath`, `_qdnBase`, `_qdnTheme`, `_qdnLang`, `_qdnContext`.
+  `_qdnContext` ist `render` in der Qortal-Oberfläche und `gateway` auf öffentlichen Gateways. Dort ist `qortalRequest`
+  ebenfalls vorhanden, Aktionen der Oberfläche (z. B. `GET_USER_ACCOUNT`) laufen aber erst nach 60 Minuten in ein Timeout.
 - Unbekannte Actions werden nie beantwortet (Timeout statt Fehler).
 - An öffentlichen Nodes scheitern node-gebundene Actions; `IS_USING_PUBLIC_NODE` und `WHICH_UI` klären die Umgebung.
 - CSP je Umgebung verschieden – nur relative Pfade sind überall sicher; keine externen Skripte, Schriften, APIs.

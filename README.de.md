@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.18.1 (`social.link` kodiert Name, Identifier und Pfad, z. B. `qortal://APP/Linqs/Simon%20James`) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.18.2 (öffentliche Gateways gelten als `web`, nicht als `hub`, obwohl sie `qortalRequest` mitbringen) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -49,7 +49,7 @@ const mode = await QKit.init({
 | Modus | Bedeutung | Lesen | Schreiben |
 |---|---|---|---|
 | `hub` | läuft in einem Qortal-UI (Hub, Go, Erweiterung) | ja | ja |
-| `web` | kein UI, aber Node erreichbar (Gateway-Link, Besucher ohne Konto) | ja | nein |
+| `web` | kein UI, aber Node erreichbar (Besucher ohne Konto), oder öffentliches Gateway (`_qdnContext === 'gateway'`; `bridge.apiOk` prüfen) | ja | nein |
 | `demo` | weder noch (lokale Datei, normaler Browser) oder `?demo=1` | In-Memory | In-Memory |
 | `offline` | wie `demo`, aber Demo-Modul fehlt oder `demo: false` | nein | nein |
 

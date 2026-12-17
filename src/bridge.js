@@ -57,15 +57,26 @@
       return /^\d+$/.test((await r.text()).trim());
     } catch (e) { return false; }
   }
+  /* Gateways may expose fewer endpoints; a search answer is enough to read. */
+  async function probeSearch() {
+    if (typeof fetch !== 'function') return false;
+    try {
+      var r = await fetchTimeout('/arbitrary/resources/search?service=APP&limit=1', 5000);
+      return r.ok && Array.isArray(JSON.parse(await r.text()));
+    } catch (e) { return false; }
+  }
 
   async function detect() {
     var loc = typeof location !== 'undefined' ? location : null;
     var forceDemo = !!loc && (/[?&#]demo=1\b/.test(loc.href) || loc.protocol === 'file:');
-    qrFn = forceDemo ? null : findQR();
-    apiOk = forceDemo ? false : await probe();
+    // A public gateway (qortal.link/app/...) injects qortalRequest too, but no UI answers it: account requests would
+    // only time out after an hour. Treat it as a plain visitor with a readable node, and never show sample data there.
+    var gateway = !forceDemo && ctx().context === 'gateway';
+    qrFn = forceDemo || gateway ? null : findQR();
+    apiOk = forceDemo ? false : (await probe()) || (gateway && await probeSearch());
     actions = null; envCache = null; demo = null;
     if (qrFn) mode = 'hub';
-    else if (apiOk) mode = 'web';
+    else if (apiOk || gateway) mode = 'web';
     else if (K.demo && K.config.demo !== false) { mode = 'demo'; demo = K.demo.create(); }
     else mode = 'offline';
     return mode;

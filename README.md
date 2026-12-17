@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.18.1 (`social.link` now percent-encodes name, identifier and path, e.g. `qortal://APP/Linqs/Simon%20James`) · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.18.2 (public gateways are detected as `web`, not `hub`, although they inject `qortalRequest`) · action list taken from the Qortal Hub source on 2026-11-08 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -50,7 +50,7 @@ const mode = await QKit.init({
 | Mode | Meaning | Read | Write |
 |---|---|---|---|
 | `hub` | running inside a Qortal UI (Hub, Go, extension) | yes | yes |
-| `web` | no UI, but a node is reachable (gateway link, visitor without account) | yes | no |
+| `web` | no UI, but a node is reachable (visitor without account), or a public gateway (`_qdnContext === 'gateway'`; check `bridge.apiOk`) | yes | no |
 | `demo` | neither (local file, plain browser) or `?demo=1` | in memory | in memory |
 | `offline` | like `demo`, but the demo module is missing or `demo: false` | no | no |
 

@@ -27,6 +27,30 @@ test('no bridge but a reachable node -> web mode: reads work, writes say NO_BRID
   await assert.rejects(K.bridge.request({ action: 'GET_USER_ACCOUNT' }), { code: 'NO_BRIDGE' });
 });
 
+test('public gateway: the injected qortalRequest has nobody behind it -> web mode, never hub or demo', async () => {
+  const asked = [];
+  const bridge = (r) => { asked.push(r.action); return new Promise(() => {}); };   // a gateway never answers UI actions
+  const K = load({ bridge, fetch: fakeFetch({ '/names/Ana': { name: 'Ana' } }), globals: { _qdnContext: 'gateway' } });
+  assert.equal(await K.bridge.detect(), 'web');
+  assert.equal(K.bridge.canWrite, false);
+  assert.equal((await K.bridge.api('/names/Ana')).name, 'Ana');
+  await assert.rejects(K.identity.connect(), (e) => e.code === 'NO_BRIDGE');
+  // a gateway that hides /blocks/height but serves searches still allows reads
+  const only = async (url) => (String(url).startsWith('/arbitrary/resources/search')
+    ? { ok: true, status: 200, text: async () => '[]' } : { ok: false, status: 404, text: async () => 'x' });
+  const K2 = load({ bridge, fetch: only, globals: { _qdnContext: 'gateway' } });
+  assert.equal(await K2.bridge.detect(), 'web');
+  assert.equal(K2.bridge.apiOk, true);
+  // unreachable API: still no sample data on a real page, and the app can tell
+  const K3 = load({ bridge, globals: { _qdnContext: 'gateway' } });
+  assert.equal(await K3.bridge.detect(), 'web');
+  assert.equal(K3.bridge.apiOk, false);
+  assert.deepEqual(asked, []);
+  // the Qortal UI (context "render") stays what it was
+  const K4 = load({ bridge, fetch: fakeFetch(), globals: { _qdnContext: 'render' } });
+  assert.equal(await K4.bridge.detect(), 'hub');
+});
+
 test('nothing reachable -> demo mode; ?demo=1 forces it even inside a UI', async () => {
   const K = load({});
   assert.equal(await K.bridge.detect(), 'demo');
