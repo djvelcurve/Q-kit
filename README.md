@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.19.0 (`QKit.ready` starts the kit on first need, `ux.autoReport` serves report buttons that are redrawn) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.20.0 (`QKit.widget` for Home widgets) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -81,6 +81,7 @@ const mode = await QKit.init({
 | `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 | `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.publishBatch` (several videos + playlist, one confirmation), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
 | `verify` | Evidence instead of success messages: `protocol` (criteria with method, expectation, observation and status PASS/FAIL/NOT_RUN/BLOCKED/N/A, overall result, `markdown` report), `qdn` (round trip after a publish: accepted → in a block → listed → READY → fresh read matches → no duplicates), `diff`, `signaturesOf`, `history` |
+| `widget` | Home widgets for Qortal Hub 3.1 and Qortal GO: `start` (reads theme and language from the address, no request, no waiting), `size`/`info` (`GO_WIDGET_*`, only asked inside a widget), `account({ quiet })` (never greets people with a dialog on its own unless the last answer came without one), `open` (the full app), `every` (pauses while not visible, at least 30 s), events `widget:theme`, `widget:lang`, `widget:visible` |
 
 ## Common patterns
 

@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.19.0 (`QKit.ready` startet das Kit erst bei Bedarf, `ux.autoReport` bedient Fehlerbericht-Knöpfe, die neu gezeichnet werden) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.20.0 (`QKit.widget` für Home-Widgets) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -80,6 +80,7 @@ const mode = await QKit.init({
 | `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`, netzweite `minterLevels`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
 | `video` | Ein Video mit möglichst wenig sichtbarem Verlust unter ein Upload-Limit bringen: `plan` (behalten / umverpacken / neu kodieren, Bitrate, Bildgröße, Qualitätsstufe), `retry` (nach Überschreitung durch den Encoder), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube-Format: `qtube.publish`, `qtube.publishBatch` (mehrere Videos + Playlist, eine Bestätigung), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
 | `verify` | Nachweis statt Erfolgsmeldung: `protocol` (Kriterien mit Prüfverfahren, Erwartung, Beobachtung und Status PASS/FAIL/NOT_RUN/BLOCKED/N/A, Gesamtstatus, Bericht per `markdown`), `qdn` (Gegenprobe nach dem Veröffentlichen: angenommen → im Block → gelistet → READY → frisch gelesen gleich → keine Duplikate), `diff`, `signaturesOf`, `history` |
+| `widget` | Home-Widgets für Qortal Hub 3.1 und Qortal GO: `start` (liest Design und Sprache aus der Adresse, ohne Anfrage und Wartezeit), `size`/`info` (`GO_WIDGET_*`, nur innerhalb eines Widgets), `account({ quiet })` (öffnet von sich aus keinen Dialog, außer die letzte Antwort kam ohne), `open` (die ganze App), `every` (pausiert, wenn nicht sichtbar, mindestens 30 s), Ereignisse `widget:theme`, `widget:lang`, `widget:visible` |
 
 ## Typische Muster
 

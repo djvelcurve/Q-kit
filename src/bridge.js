@@ -83,6 +83,16 @@
     return mode;
   }
 
+  /* Bridge without any probing, for pages that must draw at once (Home widgets): 'hub' when a Qortal UI is behind the
+   * page, otherwise unchanged. Reads through api() still need detect(). */
+  function attach() {
+    var loc = typeof location !== 'undefined' ? location : null;
+    if (mode !== 'unknown' || (loc && /[?&#]demo=1\b/.test(loc.href)) || ctx().context === 'gateway') return mode;
+    qrFn = findQR();
+    if (qrFn) mode = 'hub';
+    return mode;
+  }
+
   /* Read from the Core API. Returns parsed JSON when possible, otherwise text. */
   async function api(path, timeout) {
     if (mode === 'demo') return demo.get(path);
@@ -174,7 +184,7 @@
   }
 
   K.bridge = {
-    detect: detect, api: api, request: request, ctx: ctx,
+    detect: detect, attach: attach, api: api, request: request, ctx: ctx,
     capabilities: capabilities, supports: supports, need: need, env: env,
     get mode() { return mode; },
     get apiOk() { return apiOk || mode === 'demo'; },

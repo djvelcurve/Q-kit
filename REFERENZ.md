@@ -93,5 +93,6 @@ Meldet die Prüfseite im Hub Actions, die das Kit nicht kennt, ist es Zeit dafü
 - **Home-Widgets** (`docs/home-widgets.md`): `APP` mit Tag `go-widget` und Kennung `go-widget-…`, gleicher Vertrag in Qortal GO.
   Nur lesen und Apps öffnen. Speicher ist je App-Name getrennt, ein Widget sieht also den lokalen Stand seiner App nur unter
   demselben Namen.
+  Kit-Baustein: `QKit.widget`.
 - **App-Seiten** (`docs/app-pages.md`): `JSON qhub_app_page_v1_APP`, Screenshots `IMAGE qhub_app_shots_v1_APP`, Bewertungen und Rezensionen.
 - **App-Budgets** (`docs/app-budgets.md`): Freigabe ohne Dialog bis zu einem QORT-Betrag, nur für Ressourcen, die es noch nicht gibt.
