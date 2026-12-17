@@ -66,7 +66,12 @@ Per `postMessage`, im Kit als `QKit.on('host:<ACTION>', fn)`:
 - `qortalRequest` ist eine `const`, kein `window`-Eigenschaft; Kontextwerte `_qdnName`, `_qdnService`,
   `_qdnIdentifier`, `_qdnPath`, `_qdnBase`, `_qdnTheme`, `_qdnLang`, `_qdnContext`.
   `_qdnContext` ist `render` in der Qortal-Oberfläche und `gateway` auf öffentlichen Gateways. Dort ist `qortalRequest`
-  ebenfalls vorhanden, Aktionen der Oberfläche (z. B. `GET_USER_ACCOUNT`) laufen aber erst nach 60 Minuten in ein Timeout.
+  ebenfalls vorhanden, aber ohne Oberfläche dahinter. `q-apps-gateway.js` im Core beantwortet `GET_USER_ACCOUNT`,
+  Veröffentlichen, `SEND_COIN`, `SEND_CHAT_MESSAGE`, `JOIN_GROUP`, `DEPLOY_AT`, `GET_WALLET_BALANCE` und die Listen-Actions mit
+  einem Fehler und legt dabei ein eigenes englisches Hinweisfenster über die Seite (Quellcode 6.1.9, am 17.12.2026 auf
+  qortal.link gesehen). Ist die Qortal-Erweiterung installiert, schweigt es und überlässt ihr die Antwort. Alle anderen
+  Oberflächen-Actions laufen ins Timeout von `q-apps.js` (30 s, bei einigen Minuten bis 60 Minuten). Folge: dort beim Start
+  nichts anfragen. Lesen geht.
 - Unbekannte Actions werden nie beantwortet (Timeout statt Fehler).
 - An öffentlichen Nodes scheitern node-gebundene Actions; `IS_USING_PUBLIC_NODE` und `WHICH_UI` klären die Umgebung.
 - CSP je Umgebung verschieden – nur relative Pfade sind überall sicher; keine externen Skripte, Schriften, APIs.
@@ -81,3 +86,12 @@ node kit/update-actions.mjs /tmp/hub && (cd kit && npm test && npm run check-pag
 ```
 
 Meldet die Prüfseite im Hub Actions, die das Kit nicht kennt, ist es Zeit dafür.
+
+## In Arbeit am Hub (Branch `develop`, 41dcd71e vom 15.12.2026, Version 3.1.0, noch kein Release)
+
+- **Actions:** weiterhin 123. Dazu kommen `GO_WIDGET_INFO` und `GO_WIDGET_SET_SIZE`, die nur in einem Home-Widget antworten.
+- **Home-Widgets** (`docs/home-widgets.md`): `APP` mit Tag `go-widget` und Kennung `go-widget-…`, gleicher Vertrag in Qortal GO.
+  Nur lesen und Apps öffnen. Speicher ist je App-Name getrennt, ein Widget sieht also den lokalen Stand seiner App nur unter
+  demselben Namen.
+- **App-Seiten** (`docs/app-pages.md`): `JSON qhub_app_page_v1_APP`, Screenshots `IMAGE qhub_app_shots_v1_APP`, Bewertungen und Rezensionen.
+- **App-Budgets** (`docs/app-budgets.md`): Freigabe ohne Dialog bis zu einem QORT-Betrag, nur für Ressourcen, die es noch nicht gibt.

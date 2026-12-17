@@ -121,3 +121,25 @@ test('missing publish acknowledgement is uncertain rather than retryable',async(
  await click();await click();
  assert.equal(b.attrs['data-qk-state'],'uncertain');assert.equal(sends,1);
 });
+
+test('ready starts the kit once and tries again after a failure',async()=>{
+ const K=load({bridge:async()=>true});let n=0;const init=K.init;
+ K.init=async()=>{if(++n===1)throw new Error('x');return init({demo:false});};
+ await assert.rejects(K.ready());
+ assert.equal(await K.ready(),'hub');assert.equal(await K.ready(),'hub');assert.equal(n,2);
+});
+
+test('autoReport serves elements rendered later, through one bound button',async()=>{
+ const listeners=new Set();let clicks=0,bound=0;
+ const doc={documentElement:{lang:'de'},createElement:()=>({setAttribute(){},removeAttribute(){},addEventListener(_k,f){bound++;this.f=f;},click(){clicks++;}}),
+  addEventListener:(_k,f)=>listeners.add(f),removeEventListener:(_k,f)=>listeners.delete(f)};
+ const K=load({bridge:async()=>true,globals:{document:doc,_qdnName:'Courier',_qdnService:'APP'}});
+ assert.equal(K.bridge.mode,'unknown');
+ const off=K.ux.autoReport({app:'Courier',version:'1',init:{app:'courier',demo:false}});
+ const fire=async(hit)=>{let stopped=0;for(const f of listeners)await f({target:{closest:()=>hit},preventDefault(){stopped++;}});return stopped;};
+ assert.equal(await fire(null),0);assert.equal(clicks,0);
+ assert.equal(await fire({}),1);assert.equal(await fire({}),1);
+ assert.equal(K.bridge.mode,'hub');assert.equal(clicks,2);assert.equal(bound,1);
+ assert.equal(K.ux.reportLabel(),'Fehler melden');
+ off();assert.equal(listeners.size,0);
+});

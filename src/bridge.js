@@ -69,8 +69,9 @@
   async function detect() {
     var loc = typeof location !== 'undefined' ? location : null;
     var forceDemo = !!loc && (/[?&#]demo=1\b/.test(loc.href) || loc.protocol === 'file:');
-    // A public gateway (qortal.link/app/...) injects qortalRequest too, but no UI answers it: account requests would
-    // only time out after an hour. Treat it as a plain visitor with a readable node, and never show sample data there.
+    // A public gateway (qortal.link/app/...) injects qortalRequest too, but there is no UI behind it. Core's
+    // q-apps-gateway.js answers account, publish and payment requests with an error AND covers the page with its own
+    // English notice; other UI actions are never answered. So: a plain visitor with a readable node, no requests.
     var gateway = !forceDemo && ctx().context === 'gateway';
     qrFn = forceDemo || gateway ? null : findQR();
     apiOk = forceDemo ? false : (await probe()) || (gateway && await probeSearch());

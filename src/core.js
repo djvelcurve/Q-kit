@@ -4,7 +4,7 @@ var QKit = (function () {
   'use strict';
 
   var K = {
-    version: '0.18.2',
+    version: '0.19.0',
     config: {
       app: 'app',            // short app id, used in logs
       prefix: 'app_',        // QDN identifier prefix for everything this app publishes
@@ -55,6 +55,14 @@ var QKit = (function () {
     if (K.i18n) K.i18n.init(cfg && cfg.i18n);
     K.emit('ready', { mode: mode });
     return mode;
+  };
+
+  /* init once, on first need: for apps with a bridge of their own that use a single kit module (a mail, a report).
+   * Later calls return the first result; after a failure the next call tries again. */
+  var readying = null;
+  K.ready = function (cfg) {
+    if (!readying) readying = K.init(cfg).catch(function (e) { readying = null; throw e; });
+    return readying;
   };
 
   return K;

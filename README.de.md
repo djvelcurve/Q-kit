@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.18.2 (öffentliche Gateways gelten als `web`, nicht als `hub`, obwohl sie `qortalRequest` mitbringen) · Action-Liste aus dem Hub-Quellcode vom 08.11.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.19.0 (`QKit.ready` startet das Kit erst bei Bedarf, `ux.autoReport` bedient Fehlerbericht-Knöpfe, die neu gezeichnet werden) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -323,3 +323,14 @@ QKit.ux.bindReport(document.querySelector('#report-bug'), {
 ```
 
 Empfänger ist der von Qortal bereitgestellte veröffentlichte Name (`_qdnName`), nicht der Entwickler oder das aktive Nutzerkonto. Q-Mail ermittelt beim Senden den aktuellen Eigentümer und öffentlichen Schlüssel. Bei Namensübertragung ist kein App-Update nötig. Alte `to`- und `supportName`-Angaben werden bei Fehlerberichten ignoriert. Ohne gültigen Veröffentlichungskontext nicht senden und keinen Empfänger raten. Nutzer prüfen und bestätigen ihre verschlüsselte Q-Mail; enthalten sind nur App, Version, QKit, Modus und selbst eingegebener Text. Publikation ist keine bestätigte Zustellung. Einbinden mit `--modules ux`. Bestehende Apps separat integrieren und bauen.
+
+
+### Apps mit eigener Bridge
+
+Wer nur einen Baustein braucht, muss nicht die ganze Anbindung umstellen. `ready` ruft `init` einmal auf, erst bei Bedarf:
+
+```js
+await QKit.ready({ app: 'meineapp', prefix: 'meineapp_', storagePrefix: 'meineapp:', demo: false });
+await QKit.social.sendMail({ from: meinName, to: 'Alice', subject: 'Hallo', text: '…' });
+QKit.ux.autoReport({ app: 'Meine App', version: '1.2.0', init: { app: 'meineapp', demo: false } });  // jeder <button data-qk-report>, auch später gezeichnet
+```

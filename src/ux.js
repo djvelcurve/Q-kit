@@ -97,5 +97,22 @@
     button.addEventListener('click',click);
     return function(){button.removeEventListener('click',click);};
   }
-  K.ux={action:action,reportDraft:reportDraft,bindReport:bindReport};
+  /* One listener for every [data-qk-report] element, present now or rendered later. For apps that redraw their
+     footer or help page with innerHTML. opts as in bindReport; opts.init is passed to QKit.ready if the app has not
+     started the kit itself. Returns a function that removes the listener. */
+  function autoReport(opts){
+    opts=opts||{};var proxy=null;
+    async function onClick(ev){
+      var el=ev.target&&ev.target.closest&&ev.target.closest('[data-qk-report]');
+      if(!el)return;
+      ev.preventDefault();
+      if(K.bridge.mode==='unknown')try{await K.ready(opts.init);}catch(e){/* bindReport explains */}
+      if(!proxy){proxy=document.createElement('button');bindReport(proxy,opts);}
+      proxy.click();
+    }
+    document.addEventListener('click',onClick);
+    return function(){document.removeEventListener('click',onClick);};
+  }
+  function reportLabel(){return lang()[0];}
+  K.ux={action:action,reportDraft:reportDraft,bindReport:bindReport,autoReport:autoReport,reportLabel:reportLabel};
 })(QKit);
