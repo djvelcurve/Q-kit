@@ -83,6 +83,8 @@ const mode = await QKit.init({
 | `verify` | Evidence instead of success messages: `protocol` (criteria with method, expectation, observation and status PASS/FAIL/NOT_RUN/BLOCKED/N/A, overall result, `markdown` report), `qdn` (round trip after a publish: accepted → in a block → listed → READY → fresh read matches → no duplicates), `diff`, `signaturesOf`, `history` |
 | `widget` | Home widgets for Qortal Hub 3.1 and Qortal GO: `start` (reads theme and language from the address, no request, no waiting), `size`/`info` (`GO_WIDGET_*`, only asked inside a widget), `account({ quiet })` (never greets people with a dialog on its own unless the last answer came without one), `open` (the full app), `every` (pauses while not visible, at least 30 s), events `widget:theme`, `widget:lang`, `widget:visible` |
 
+Landing pages (`WEBSITE`) that lead into an app: [site/](site/README.md) opens the app correctly in the Hub, on gateways and on the web, and handles languages.
+
 ## Common patterns
 
 ```js
