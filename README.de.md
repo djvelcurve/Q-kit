@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.20.0 (`QKit.widget` für Home-Widgets) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.21.0 (`QKit.pay.once`: keine versehentlichen Doppelzahlungen) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -63,6 +63,7 @@ const mode = await QKit.init({
 | `identity` | `connect`, `resume`, `me`, `setActiveName`, `isMine`, `requireName`, `avatarUrl`, `nameInfo`, `registerName` |
 | `qdn` | `ident`, `search`, `fetch`, `read` (mit Validierung), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (mit `memo` für ARRR), `history` (letzte QORT-Zahlungen einer Adresse aus der Core-API, ohne Dialog) |
+| `payonce` | `pay.once` (eine Zahlung je Absicht: Unklare Antworten werden mit der Chain abgeglichen oder nachgefragt, nie still wiederholt), `pay.attempt` (Stand nach dem Neuladen), `pay.forget` (Bestellung geliefert), `pay.outcome` (beweist ein Fehler, dass nichts gesendet wurde?) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail an einen Namen – Q-Chat aus Q-Apps geht unbestätigt raus und erreicht Reticulum-Q-Chat nicht), `inbox` (eingegangene Q-Mails eines Namens: Absender und Zeit, ohne Entschlüsseln – für einen Briefkasten-Zähler), `link`, `openTab`, `openUser` |
 | `quitter` | Das Social-Format von Quitter, das auch Torq liest (Identifier aus gesalzenen Hashes, ohne qapp-core nachgerechnet): `mentions`, `replies`, `followers`, `following` + `isFollowed`, `postsBy`, `reactions` (Likes und Reposts auf die letzten eigenen Beiträge), `notifyFilters` (Filter für Hub-Benachrichtigungen je Art), `postLink`, dazu die Bausteine `hash`, `postPrefix`, `replyPrefix`, `mentionTag`, `replyTag`, `followId`, `likeId`, `repostPrefix` |
 | `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (Option `refreshCache`; einen Gruppenschlüssel, den die Oberfläche noch nicht laden konnte – typisch in Qortal Go –, holt es einmal nach und wiederholt die Anfrage), `prepareGroupKey`, `isKeyDownloadError`; Gruppen-Ergebnisse werden auf Base64 geprüft |
@@ -103,7 +104,16 @@ await QKit.qdn.saveMine('save', state);
 const state = await QKit.qdn.loadMine('save');
 
 // Zahlen
-if ((await QKit.pay.usable('ARRR')).ok) await QKit.pay.send({ coin: 'ARRR', recipient, amount: '1.5' });
+// once() statt send(): SEND_COIN kann auch mit „weiß niemand“ enden (Zeitgrenze, Seite geschlossen, PAYMENT_OUTCOME_UNKNOWN)
+try {
+  const r = await QKit.pay.once({ coin: 'QORT', recipient: 'Alice', amount: '5', label: '@Alice' });   // Trinkgeld: darf sich wiederholen
+  // r.already: Eine frühere unklare Zahlung stand auf der Chain, es wurde nicht erneut gezahlt
+} catch (e) {
+  if (e.code === 'UNCERTAIN') await QKit.ui.alert(e.message);   // nicht „fehlgeschlagen“: Der nächste Versuch sieht zuerst nach
+}
+// Nur einmal geschuldet (Bestellung, Auszahlung): Kennung vergeben und behalten, bis geliefert ist
+await QKit.pay.once({ coin, recipient, amount, key: 'order:' + id, keep: true });
+QKit.pay.forget({ from: me.address, key: 'order:' + id });
 
 // Zahlungs-QR: Wallet des Kunden öffnet sich mit Adresse, Betrag und (nur ARRR) Memo
 const req = QKit.payreq.build({ coin: 'ARRR', address: 'zs1…', amount: '12.5', memo: 'Beleg R-2026-0042' });

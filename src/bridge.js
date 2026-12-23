@@ -105,15 +105,27 @@
     try { return JSON.parse(txt); } catch (e) { return txt; }
   }
 
+  /* Declined, in the languages the Hub offers. Newer Hubs send a code (USER_DECLINED) for most actions, older ones and
+   * foreign coin payments only a sentence in the user's language. */
+  var DECLINED = /declin|denied|reject|not allowed|cancel|abgelehnt|rechaz|refus[ée]|rifiutat|recus(?:ou|ado)|отклон|拒否|拒绝|keeldu|tagasi lükatud/i;
+  /* .code is one of the kit's codes, .host the code the UI sent (if any), .cause the original error. */
   function normalizeError(err) {
     if (err && err.name === 'QKitError') return err;
+    var host = err && typeof err === 'object' && typeof err.code === 'string' ? err.code : '';
     var msg = typeof err === 'string' ? err : (err && (err.error || err.message)) || 'ERROR';
     if (typeof msg !== 'string') msg = 'ERROR';
+    if (!host && /^(USER_DECLINED|PAYMENT_OUTCOME_UNKNOWN|HUB_LOCKED)$/.test(msg)) host = msg;
+    // A coded error repeats the code in .error; the sentence for people is in .message.
+    if (host && msg === host && typeof err === 'object' && typeof err.message === 'string' && err.message && host !== 'USER_DECLINED') msg = err.message;
     var code = 'ERROR';
-    if (/declin|denied|reject|not allowed|cancel/i.test(msg)) code = 'DECLINED';
+    if (host === 'PAYMENT_OUTCOME_UNKNOWN') code = 'UNCERTAIN';
+    else if (host === 'HUB_LOCKED') code = 'ERROR';
+    else if (host === 'USER_DECLINED' || DECLINED.test(msg)) code = 'DECLINED';
+    // The host's own time limit: q-apps.js gives up on a payment after 5 minutes, on most reads after 30 seconds.
+    else if (/timed out|timeout/i.test(msg)) code = 'TIMEOUT';
     else if (/public node/i.test(msg)) code = 'PUBLIC_NODE';
     else if (/missing fields?/i.test(msg)) code = 'INVALID';
-    return K.error(code, msg, { cause: err });
+    return K.error(code, msg, { cause: err, host: host });
   }
 
   /* qortalRequest with a timeout. Unknown actions are never answered by the Hub, so silence must not hang the UI.
@@ -184,7 +196,7 @@
   }
 
   K.bridge = {
-    detect: detect, attach: attach, api: api, request: request, ctx: ctx,
+    detect: detect, attach: attach, api: api, request: request, ctx: ctx, normalizeError: normalizeError,
     capabilities: capabilities, supports: supports, need: need, env: env,
     get mode() { return mode; },
     get apiOk() { return apiOk || mode === 'demo'; },

@@ -40,7 +40,7 @@
         phase('confirmed');
       }else phase(opts.resultState||'completed');
       return {state:state,value:value};
-    }catch(e){phase(e&&e.code==='TIMEOUT'?'uncertain':'failed');throw e;}
+    }catch(e){phase(e&&(e.code==='TIMEOUT'||e.code==='UNCERTAIN')?'uncertain':'failed');throw e;}
     finally{active.delete(button);button.disabled=false;button.removeAttribute('aria-busy');button.textContent=opts.labels&&opts.labels[state]||old;}
   }
   /* Share the draft/lock across button mounts for this publication in this page.

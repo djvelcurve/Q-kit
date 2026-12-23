@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.20.0 (`QKit.widget` for Home widgets) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.21.0 (`QKit.pay.once`: no accidental double payments) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -64,6 +64,7 @@ const mode = await QKit.init({
 | `identity` | `connect`, `resume`, `me`, `setActiveName`, `isMine`, `requireName`, `avatarUrl`, `nameInfo`, `registerName` |
 | `qdn` | `ident`, `search`, `fetch`, `read` (with validation), `loadAll`, `publish`, `publishMany`, `status`, `saveMine`/`loadMine` |
 | `pay` | `COINS`, `usable`, `balance`, `address`, `send` (with `memo` for ARRR), `history` (recent QORT payments of an address from the Core API, no dialog) |
+| `payonce` | `pay.once` (one payment per intent: unclear answers are reconciled with the chain or asked about, never repeated silently), `pay.attempt` (state after a reload), `pay.forget` (order delivered), `pay.outcome` (does an error prove that nothing was sent?) |
 | `social` | `groupsOf`, `isMember`, `joinGroup`, `sendChat`, `sendMail` (Q-Mail to a name – Q-Chat from Q-Apps is sent without confirmation and does not reach Reticulum Q-Chat), `inbox` (incoming Q-Mails of a name: sender and time, without decrypting – for a mailbox badge), `link`, `openTab`, `openUser` |
 | `quitter` | The social format of Quitter, which Torq reads too (salted-hash identifiers, recomputed without qapp-core): `mentions`, `replies`, `followers`, `following` + `isFollowed`, `postsBy`, `reactions` (likes and reposts on one's latest posts), `notifyFilters` (Hub notification filters per kind), `postLink`, plus the building blocks `hash`, `postPrefix`, `replyPrefix`, `mentionTag`, `replyTag`, `followId`, `likeId`, `repostPrefix` |
 | `crypto` | `encryptFor`, `decrypt`, `encryptForGroup`, `decryptFromGroup` (option `refreshCache`; a group key the UI could not download yet – typical in Qortal Go – is fetched once and the request retried), `prepareGroupKey`, `isKeyDownloadError`; group results are checked to be base64 |
@@ -103,8 +104,16 @@ await QKit.qdn.publishMany([{ service: 'IMAGE', identifier: QKit.qdn.ident('img'
 await QKit.qdn.saveMine('save', state);
 const state = await QKit.qdn.loadMine('save');
 
-// Pay
-if ((await QKit.pay.usable('ARRR')).ok) await QKit.pay.send({ coin: 'ARRR', recipient, amount: '1.5' });
+// Pay. once() instead of send(): SEND_COIN can also end with "nobody knows" (time limit, closed page, PAYMENT_OUTCOME_UNKNOWN).
+try {
+  const r = await QKit.pay.once({ coin: 'QORT', recipient: 'Alice', amount: '5', label: '@Alice' });   // tip: may be repeated
+  // r.already: an earlier unclear payment was found on the chain, nothing was sent again
+} catch (e) {
+  if (e.code === 'UNCERTAIN') await QKit.ui.alert(e.message);   // not "failed": the next attempt looks first
+}
+// Owed only once (order, payout): give it a key and keep it until it has been delivered
+await QKit.pay.once({ coin, recipient, amount, key: 'order:' + id, keep: true });
+QKit.pay.forget({ from: me.address, key: 'order:' + id });
 
 // Payment QR: the customer's wallet opens with address, amount and (ARRR only) memo
 const req = QKit.payreq.build({ coin: 'ARRR', address: 'zs1…', amount: '12.5', memo: 'Receipt R-2026-0042' });
@@ -310,7 +319,7 @@ title; send the description on every publish. COMMENT refuses encrypted data, so
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 148 tests
+npm test                              # builds qkit.js and runs 208 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

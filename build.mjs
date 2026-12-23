@@ -32,6 +32,7 @@ const MODULES = [
   ['i18n', ['bridge']],
   ['theme', ['bridge']],
   ['ui', ['core']],
+  ['payonce', ['pay', 'ui']],
   ['ux', ['ui', 'social', 'identity']],
   ['next', ['bridge']],
   ['qr', ['core']],
