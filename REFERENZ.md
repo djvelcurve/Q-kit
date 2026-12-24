@@ -87,12 +87,20 @@ node kit/update-actions.mjs /tmp/hub && (cd kit && npm test && npm run check-pag
 
 Meldet die Prüfseite im Hub Actions, die das Kit nicht kennt, ist es Zeit dafür.
 
-## In Arbeit am Hub (Branch `develop`, 41dcd71e vom 15.12.2026, Version 3.1.0, noch kein Release)
+## Hub 3.1.0 (Release vom 19.12.2026, Tag `v3.1.0`, d34becb)
 
 - **Actions:** weiterhin 123. Dazu kommen `GO_WIDGET_INFO` und `GO_WIDGET_SET_SIZE`, die nur in einem Home-Widget antworten.
 - **Home-Widgets** (`docs/home-widgets.md`): `APP` mit Tag `go-widget` und Kennung `go-widget-…`, gleicher Vertrag in Qortal GO.
   Nur lesen und Apps öffnen. Speicher ist je App-Name getrennt, ein Widget sieht also den lokalen Stand seiner App nur unter
   demselben Namen.
   Kit-Baustein: `QKit.widget`.
+  - Größe: Nutzer ziehen Widgets frei. In der Widget-Leiste Zeilen von 40 px mit 12 px Abstand (2 bis 14 hoch, Start 386 × 248 px),
+    als eigenes Fenster auf Home von etwa 120 × 80 px bis über die ganze Breite. Also jede Form zeichnen können.
+  - Dasselbe Widget (Name + Kennung) geht nur einmal auf Home. Für zwei Plätze dieselbe Datei unter einer zweiten Kennung veröffentlichen
+    (`QKit.widget.view`).
+- **Offenen Tab wiederverwenden:** `OPEN_NEW_TAB` öffnet jedes Mal einen neuen Tab, außer mit `navigateIfAlreadyOpen: true`. Dann zeigt
+  der Hub den offenen und schickt ihm `{action:'NAVIGATE_TO_PATH', path}`. Antwortet die App nicht binnen einer Sekunde mit
+  `window.parent.postMessage({action:'NAVIGATION_SUCCESS', path}, '*')`, lädt der Hub den Tab unter diesem Pfad neu. Im Link gehört
+  vor den Anker ein Schrägstrich (`qortal://APP/Name/#ziel`), sonst zählt der Anker zum Namen.
 - **App-Seiten** (`docs/app-pages.md`): `JSON qhub_app_page_v1_APP`, Screenshots `IMAGE qhub_app_shots_v1_APP`, Bewertungen und Rezensionen.
 - **App-Budgets** (`docs/app-budgets.md`): Freigabe ohne Dialog bis zu einem QORT-Betrag, nur für Ressourcen, die es noch nicht gibt.

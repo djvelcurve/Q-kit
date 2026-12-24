@@ -71,6 +71,32 @@ test('open links the app of the same name, false without a UI', async () => {
   K.widget.start();
   assert.equal(await K.widget.open(), false);
 });
+test('open can show the tab that is open already, and another app', async () => {
+  let last;
+  const K = load({ location: WIDGET, globals: ctx, bridge: async (p) => { last = p; return true; } });
+  K.widget.start();
+  await K.widget.open('#view=today', { reuse: true });
+  assert.deepEqual({ ...last }, { action: 'OPEN_NEW_TAB', qortalLink: 'qortal://APP/My%20App/#view=today', navigateIfAlreadyOpen: true });
+  await K.widget.open('post/1', { name: 'Torq' });
+  assert.deepEqual({ ...last }, { action: 'OPEN_NEW_TAB', qortalLink: 'qortal://APP/Torq/post/1' });
+  await K.widget.open('', 'Torq'); // the older form
+  assert.equal(last.qortalLink, 'qortal://APP/Torq');
+});
+test('each published identifier has its own view: picked, else named by the identifier', () => {
+  const localStorage = memoryStorage(), names = ['next', 'progress'];
+  const mk = (id) => { const K = load({ localStorage, location: { ...WIDGET, search: WIDGET.search + (id ? '&identifier=' + id : '') }, globals: ctx }); K.widget.start(); return K.widget; };
+  assert.equal(mk('go-widget-progress').view(names), 'progress');
+  assert.equal(mk('go-widget-myapp').view(names), null);
+  assert.equal(mk('').view(names), null);
+  mk('go-widget-progress').setView('next');
+  mk('go-widget-myapp').setView('progress');
+  assert.equal(mk('go-widget-progress').view(names), 'next');
+  assert.equal(mk('go-widget-myapp').view(names), 'progress');
+  assert.equal(mk('go-widget-other').view(names), null, 'one widget does not change another');
+  assert.equal(mk('go-widget-myapp').view(['next']), null, 'a view that no longer exists is not used');
+  mk('go-widget-progress').setView(null);
+  assert.equal(mk('go-widget-progress').view(names), 'progress');
+});
 test('a public gateway stays without requests', async () => {
   let asked = 0;
   const K = load({ location: WIDGET, globals: { ...ctx, _qdnContext: 'gateway' }, bridge: async () => { asked++; } });

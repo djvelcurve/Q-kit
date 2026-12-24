@@ -5306,7 +5306,7 @@ var QKit = (function () {
 (function (K) {
   'use strict';
   var U = K.util, B = K.bridge;
-  var MIN_POLL = 30000, QUIET = 2500, REMEMBER = 'widget.account';
+  var MIN_POLL = 30000, QUIET = 2500, REMEMBER = 'widget.account', VIEW = 'widget.view.';
   var active = false, visible = true, theme = null, lang = null, started = false;
 
   function param(name) {
@@ -5384,15 +5384,30 @@ var QKit = (function () {
     return address;
   }
 
-  /* Opens the full app (by default the one published under the widget's own name). False when there is no UI to do it. */
-  async function open(path, name) {
-    var n = name || B.ctx().name;
+  /* Opens the full app (by default the one published under the widget's own name). False when there is no UI to do it.
+   * open(path, { name, reuse }): with reuse the Hub shows the app where it is already open instead of adding a second
+   * tab. That matters for apps that keep their state in memory: two tabs would overwrite each other. The Hub hands the
+   * path to the open tab (NAVIGATE_TO_PATH) and loads it there again if the app does not answer NAVIGATION_SUCCESS
+   * within a second, so only ask for it when a reload loses nothing. */
+  async function open(path, opts) {
+    var o = opts && typeof opts === 'object' ? opts : { name: opts };
+    var n = o.name || B.ctx().name;
     if (!n) return false;
-    try {
-      await B.request({ action: 'OPEN_NEW_TAB', qortalLink: 'qortal://APP/' + encodeURIComponent(n) + (path ? '/' + String(path).replace(/^\/+/, '') : '') }, 15000);
-      return true;
-    } catch (e) { return false; }
+    var req = { action: 'OPEN_NEW_TAB', qortalLink: 'qortal://APP/' + encodeURIComponent(n) + (path ? '/' + String(path).replace(/^\/+/, '') : '') };
+    if (o.reuse) req.navigateIfAlreadyOpen = true;
+    try { await B.request(req, 15000); return true; }
+    catch (e) { return false; }
   }
+
+  /* A widget with several views: what the user picked, remembered on this device for each published identifier on its
+   * own. Until then the identifier decides ('go-widget-progress' starts with 'progress'), so one file can be published
+   * more than once to put two views on Home, which takes every widget only once. null: nothing says, use your default. */
+  function slug() { return String(param('identifier') || B.ctx().identifier || '').replace(/^go-widget-?/i, '').toLowerCase(); }
+  function view(names) {
+    var id = slug(), picked = U.store.get(VIEW + id, null);
+    return names.indexOf(picked) >= 0 ? picked : names.indexOf(id) >= 0 ? id : null;
+  }
+  function setView(name) { if (name == null) U.store.remove(VIEW + slug()); else U.store.set(VIEW + slug(), name); }
 
   /* Runs fn every ms (at least 30 s) while visible, and at once when the widget comes back into view. Returns stop(). */
   function every(fn, ms) {
@@ -5405,7 +5420,7 @@ var QKit = (function () {
     return function () { off(); un(); };
   }
 
-  K.widget = { start: start, size: size, info: info, account: account, open: open, every: every,
+  K.widget = { start: start, size: size, info: info, account: account, open: open, every: every, view: view, setView: setView,
     get active() { return active; }, get visible() { return visible; }, get theme() { return theme; }, get lang() { return lang; } };
 })(QKit);
 
