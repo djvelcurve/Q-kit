@@ -40,6 +40,7 @@ const MODULES = [
   ['payreq', ['util', 'pay', 'qr']],
   ['network', ['bridge']],
   ['video', ['qdn']],
+  ['loudness', ['core']],
   ['verify', ['qdn']],
   ['widget', ['bridge']]
 ];

@@ -6,7 +6,7 @@ Ein Baukasten für alles, was bisher in jeder App neu geschrieben wurde: Bridge-
 QDN lesen/publizieren, Coins senden, Sprache/Theme, Toasts, Demo-Modus. Bewusst **kein** UI-Baukasten – Layout und
 Design bleiben Sache der einzelnen App.
 
-Stand: 0.22.0 (ARRR: `pirate1…`-Adressen, `QKit.pay.reachable`) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
+Stand: 0.23.0 (`loudness`: gleichmäßige Lautstärke für Videos und Musik) · Action-Liste aus dem Hub-Quellcode vom 15.12.2026 · siehe [REFERENZ.md](REFERENZ.md).
 
 ## Absichtsorientierte Bedienung
 
@@ -81,6 +81,7 @@ const mode = await QKit.init({
 | `payreq` | Zahlungs-QR für alle Wallet-Coins: `build`, `parse`, `validateAddress` (mit Prüfsumme), `detect`, `forItem` (Preisliste), `fill` (Memo-Vorlage), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | Das Netz aus Sicht eines Nodes, auf Länderebene: `read` (Peers, kürzlich gesehene Peers, Reticulum-Mesh-Peers, neuester Block, Minter online), `geo.parse` (IP → Land), `summarize` (Länder/Kontinente, Mesh-Nodes ohne Ort, `mode`, netzweite `minterLevels`; keine Adressen), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (Hex-Fraktal mit Apertur 7) |
 | `video` | Ein Video mit möglichst wenig sichtbarem Verlust unter ein Upload-Limit bringen: `plan` (behalten / umverpacken / neu kodieren, Bitrate, Bildgröße, Qualitätsstufe), `retry` (nach Überschreitung durch den Encoder), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube-Format: `qtube.publish`, `qtube.publishBatch` (mehrere Videos + Playlist, eine Bestätigung), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
+| `loudness` | Gleichmäßige Lautstärke für `<video>`/`<audio>`: `attach(el, { known, onMeasure })` → `prime()` (im Klick aufrufen), `setEnabled`, `reset`, `gain`; reine Logik: `controller` |
 | `verify` | Nachweis statt Erfolgsmeldung: `protocol` (Kriterien mit Prüfverfahren, Erwartung, Beobachtung und Status PASS/FAIL/NOT_RUN/BLOCKED/N/A, Gesamtstatus, Bericht per `markdown`), `qdn` (Gegenprobe nach dem Veröffentlichen: angenommen → im Block → gelistet → READY → frisch gelesen gleich → keine Duplikate), `diff`, `signaturesOf`, `history` |
 | `widget` | Home-Widgets für Qortal Hub 3.1 und Qortal GO: `start` (liest Design und Sprache aus der Adresse, ohne Anfrage und Wartezeit), `size`/`info` (`GO_WIDGET_*`, nur innerhalb eines Widgets), `account({ quiet })` (öffnet von sich aus keinen Dialog, außer die letzte Antwort kam ohne), `open(pfad, { name, reuse })` (die ganze App; `reuse` zeigt den schon offenen Tab, statt einen weiteren zu öffnen), `view(namen)`/`setView(name)` (welche Ansicht der Nutzer in einem Widget mit mehreren gewählt hat, je veröffentlichter Kennung gemerkt; bis dahin beginnt `go-widget-progress` mit `progress`, sodass eine Datei zwei Plätze auf Home füllen kann), `every` (pausiert, wenn nicht sichtbar, mindestens 30 s), Ereignisse `widget:theme`, `widget:lang`, `widget:visible` |
 
@@ -236,6 +237,19 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
   Cover) oder eine bestehende (`{ mode: 'existing', identifier }`, wird gelesen und ergänzt, übrige Felder bleiben, keine
   Doppelten) in einem `PUBLISH_MULTIPLE_QDN_RESOURCES`. Playlists verweisen auf das Metadaten-DOCUMENT jedes Videos samt
   5-stelligem Code. Unterkategorien gibt es nur bei Movies, Series, Education und Anime; andere werden verworfen.
+
+## Lautstärke: leise Uploads ohne Griff zur Fernbedienung
+
+```js
+const l = QKit.loudness.attach(video, { known: gemerkt, onMeasure: (lufs) => merken(lufs) });
+knopf.onclick = () => { l.prime(); video.play(); };    // Browser starten Ton nur nach einer Geste
+l.reset(gemerktFuerNaechstenFilm);                     // vor einer neuen src
+```
+
+Misst nach ITU-R BS.1770 und führt eine einzige, langsame Verstärkung auf -16 LUFS (höchstens +20 / -14 dB). Flüstern bleibt
+leiser als Schreien, ein Begrenzer fängt nur Spitzen ab. Der Lautstärkeregler des Elements wirkt weiter. Medien von fremden
+Adressen und Browser ohne Web Audio bleiben unberührt. AirPlay überträgt keinen bearbeiteten Ton: `destroy()` aufrufen und das
+Element ersetzen.
 
 ## Verify: Nachweis statt Erfolgsmeldung
 

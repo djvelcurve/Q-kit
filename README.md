@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.22.0 (ARRR: `pirate1…` addresses, `QKit.pay.reachable`) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.23.0 (`loudness`: even volume for videos and music) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -82,6 +82,7 @@ const mode = await QKit.init({
 | `payreq` | Payment QR codes for all wallet coins: `build`, `parse`, `validateAddress` (with checksum), `detect`, `forItem` (price list), `fill` (memo template), `tagAmount`/`readTag`, `qr`, `qrSize`, `pay`, `nfc.*` |
 | `network` | The network as a node sees it, at country level: `read` (peers, recently seen peers, Reticulum mesh peers, newest block, online minters), `geo.parse` (IP → country table), `summarize` (countries/continents, placeless mesh nodes, `mode`, network-wide `minterLevels`; no addresses), `watch`, `gosper`/`gosperClusters`/`gosperRadius` (aperture-7 hex fractal) |
 | `video` | Fitting a video under an upload limit with the least visible loss: `plan` (keep / remux / encode, bitrate, frame size, quality grade), `retry` (after an encoder overshoot), `refBitrate`, `codecOf`, `LIMITS`; Q-Tube format: `qtube.publish`, `qtube.publishBatch` (several videos + playlist, one confirmation), `qtube.newPlaylist`, `qtube.extendPlaylist`, `qtube.myPlaylists`, `qtube.resources`, `qtube.metadata`, `qtube.parse`, `qtube.CATEGORIES`, `qtube.SUBCATEGORIES` |
+| `loudness` | Even loudness for `<video>`/`<audio>`: `attach(el, { known, onMeasure })` → `prime()` (call it in a click), `setEnabled`, `reset`, `gain`; pure part: `controller` |
 | `verify` | Evidence instead of success messages: `protocol` (criteria with method, expectation, observation and status PASS/FAIL/NOT_RUN/BLOCKED/N/A, overall result, `markdown` report), `qdn` (round trip after a publish: accepted → in a block → listed → READY → fresh read matches → no duplicates), `diff`, `signaturesOf`, `history` |
 | `widget` | Home widgets for Qortal Hub 3.1 and Qortal GO: `start` (reads theme and language from the address, no request, no waiting), `size`/`info` (`GO_WIDGET_*`, only asked inside a widget), `account({ quiet })` (never greets people with a dialog on its own unless the last answer came without one), `open(path, { name, reuse })` (the full app; `reuse` shows the tab that is already open instead of adding one), `view(names)`/`setView(name)` (what the user picked in a widget with several views, remembered per published identifier; until then `go-widget-progress` starts with `progress`, so one file can fill two places on Home), `every` (pauses while not visible, at least 30 s), events `widget:theme`, `widget:lang`, `widget:visible` |
 
@@ -238,6 +239,18 @@ await QKit.video.qtube.publish({ name, title, description, category: 17, cover, 
   in one `PUBLISH_MULTIPLE_QDN_RESOURCES`. Playlists list videos by their metadata DOCUMENT and share the 5-character code.
   Subcategories exist only for Movies, Series, Education and Anime; others are dropped.
 
+## Loudness: quiet uploads without reaching for the remote
+
+```js
+const l = QKit.loudness.attach(video, { known: stored, onMeasure: (lufs) => store(lufs) });
+button.onclick = () => { l.prime(); video.play(); };   // browsers only start audio after a gesture
+l.reset(storedForNextFilm);                            // before a new src
+```
+
+Measures like ITU-R BS.1770 and moves one slow gain towards -16 LUFS (up to +20 / -14 dB). Whispering stays quieter than
+shouting; a limiter only catches peaks. The element's own volume slider keeps working. Media from another origin and browsers
+without Web Audio are left untouched. AirPlay does not carry processed sound: call `destroy()` and replace the element.
+
 ## Verify: evidence instead of success messages
 
 On Qortal, "saved" can mean several things, and each is its own piece of evidence. A UI that accepted a publish has not
@@ -322,7 +335,7 @@ title; send the description on every publish. COMMENT refuses encrypted data, so
 ## Development
 
 ```sh
-npm test                              # builds qkit.js and runs 208 tests
+npm test                              # builds qkit.js and runs 231 tests
 bash test/extra/run.sh                # additionally: QR against a reference encoder, real scanners, distorted camera images
 python3 test/extra/qr-kasse-ui.py     # browser test of the QR till (Playwright)
 node build.mjs list                   # modules and dependencies

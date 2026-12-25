@@ -1,12 +1,12 @@
 {
   "name": "qkit",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "private": true,
   "description": "Shared Qortal layer for Q-Apps",
   "license": "MIT",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node --test test/qkit.test.cjs test/payreq.test.cjs test/payonce.test.cjs test/music.test.cjs test/song.test.cjs test/fitclub.test.cjs test/dialog.test.cjs test/vault.test.cjs test/network.test.cjs test/quitter.test.cjs test/video.test.cjs test/verify.test.cjs test/ux.test.cjs test/widget.test.cjs test/site.test.cjs torq-standard/torq-standard.test.mjs torq-standard/tqc-client.test.mjs",
+    "test": "node build.mjs && node --test test/qkit.test.cjs test/payreq.test.cjs test/payonce.test.cjs test/music.test.cjs test/song.test.cjs test/fitclub.test.cjs test/dialog.test.cjs test/vault.test.cjs test/network.test.cjs test/quitter.test.cjs test/video.test.cjs test/loudness.test.cjs test/verify.test.cjs test/ux.test.cjs test/widget.test.cjs test/site.test.cjs torq-standard/torq-standard.test.mjs torq-standard/tqc-client.test.mjs",
     "check-page": "node build.mjs inject pruefseite/index.html",
     "qr-page": "node build.mjs inject qr-kasse/index.html"
   }
