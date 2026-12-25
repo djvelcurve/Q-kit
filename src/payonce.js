@@ -154,6 +154,7 @@
     var payload = { coin: rec.coin, recipient: rec.to, amount: rec.amount, memo: o.memo, fee: o.fee };
     var res;
     try {
+      if (o.send) await P.reachable(rec.coin, rec.to);
       res = o.send ? await o.send(Object.assign({ action: 'SEND_COIN' }, JSON.parse(JSON.stringify(payload)))) : await P.send(payload);
       if (res && typeof res === 'object' && res.error) throw res;
     } catch (err) {

@@ -6,7 +6,7 @@ A toolkit for everything that otherwise gets rewritten in every Q-App: bridge de
 reading/publishing on QDN, sending coins, language/theme, toasts, demo mode. Deliberately **not** a UI kit – layout and
 design stay with each app.
 
-Version 0.21.0 (`QKit.pay.once`: no accidental double payments) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
+Version 0.22.0 (ARRR: `pirate1…` addresses, `QKit.pay.reachable`) · action list taken from the Qortal Hub source on 2026-12-15 · see [REFERENZ.md](REFERENZ.md) (German).
 No dependencies, MIT licensed.
 
 ## Intent-driven UX
@@ -140,12 +140,14 @@ Error codes: `NO_BRIDGE`, `NO_API`, `TIMEOUT`, `DECLINED`, `UNSUPPORTED`, `PUBLI
 | Coin | Link | Prefilled |
 |---|---|---|
 | BTC, LTC, DOGE, DGB, RVN | `bitcoin:` `litecoin:` `dogecoin:` `digibyte:` `raven:` (BIP 21) | address, amount; memo only as a note for the payer (`message`) |
-| ARRR | `pirate:<zs1…>?amount=…&memo=…` (Stashi, PirateWallet-Lite; memo as percent-encoded text, max. 512 bytes) | address, amount, memo on chain |
+| ARRR | `pirate:<zs1…|pirate1…>?amount=…&memo=…` (Stashi, PirateWallet-Lite; memo as percent-encoded text, max. 512 bytes) | address, amount, memo on chain |
 | QORT | no link format exists → address only | address |
 
 - **Matching payments without a memo:** `tagAmount('12.5', 42)` → `12.50000042`; `readTag(received, price)` returns the tag.
-- **Address check** with Base58Check/Bech32 checksum and network, so typos never make it onto a printout. `pirate1…` addresses
-  (Ironwood) are valid but get the warning `ARRR_IRONWOOD` – Qortal Core currently only accepts `zs1…` for ARRR.
+- **Address check** with Base58Check/Bech32 checksum and network, so typos never make it onto a printout. `zs1…` (Sapling)
+  and `pirate1…` (Ironwood, since 3 October 2026) are both valid for ARRR. The warning `ARRR_IRONWOOD` is a note, not a reason to
+  refuse: the payer needs Qortal Core 6.2.0 or newer. `pay.send` and `pay.once` ask the node first (`pay.reachable(coin, address)`)
+  and say so before anything is sent.
 - **Warnings** in `req.warnings`: `NO_PREFILL`, `MEMO_NOT_ON_CHAIN`, `ARRR_IRONWOOD`, `QR_DENSE` (above version 15, hard to read
   when printed), `QR_TOO_LONG`, and for `forItem` also `MEMO_PLACEHOLDER`.
 - **NFC:** `nfc.write(req)` writes the link to a tag via Web NFC (Chrome/Android only, page opened directly – not inside the

@@ -25,6 +25,11 @@ function world(next, opts = {}) {
     const p = String(url), ok = (v) => ({ ok: true, status: 200, text: async () => typeof v === 'string' ? v : JSON.stringify(v) });
     if (p === '/blocks/height') return ok('2000000');
     if (p === '/names/Bob') return ok({ name: 'Bob', owner: BOB });
+    if (p.startsWith('/crosschain/arrr/validateaddress')) {
+      w.checked = (w.checked || 0) + 1;
+      if (opts.arrr === 'silent') throw new Error('offline');
+      if (opts.arrr != null) return ok(String(opts.arrr));
+    }
     if (p.startsWith('/transactions/search') && !w.down) {
       const off = Number(/offset=(\d+)/.exec(p)[1]);
       return ok(w.txs.slice(off, off + 100));
@@ -207,4 +212,35 @@ test('normalizeError: host codes and time limits get their own kit codes', async
   assert.equal(n({ error: 'Benutzer hat die Anfrage abgelehnt' }).code, 'DECLINED');
   assert.equal(n({ error: 'USER_DECLINED', code: 'USER_DECLINED', message: 'x' }).code, 'DECLINED');
   assert.equal(w.K.pay.outcome('User declined request'), 'declined');
+});
+
+/* ---- ARRR: pirate1… needs Qortal Core 6.2.0 (its /crosschain/arrr/validateaddress answers; older nodes say 404) ---- */
+const PIRATE1 = 'pirate1lyp0g5438qkp9s5me5epku9ak9k0dxqsfyt9z894zym8qw38sps488ljyee27yw29vc2cyj8mse';   // from Core's own tests
+const ZS1 = 'zs1mj80tkyjqjhc84aquetymwgrasxjdkkft0qcn5xtp2p9r42vs5ernyv4nzgufmz6xzuqvw20w9z';
+test('ARRR to pirate1 is sent when the node supports it', async () => {
+  const w = world(['ok'], { arrr: true });
+  assert.equal(w.K.payreq.validateAddress('ARRR', PIRATE1).ok, true);
+  assert.equal((await w.once({ coin: 'ARRR', recipient: PIRATE1, amount: '1' })).state, 'sent');
+  assert.equal(w.sent[0].recipient, PIRATE1);
+});
+test('an outdated or silent node stops a pirate1 payment before the wallet is asked, and leaves nothing open', async () => {
+  for (const [arrr, reason] of [[undefined, 'CORE_OUTDATED'], ['silent', 'NODE_SILENT']]) {
+    const w = world([], { arrr });
+    await assert.rejects(w.once({ coin: 'ARRR', recipient: PIRATE1, amount: '1' }), (e) => e.code === 'UNSUPPORTED' && e.reason === reason);
+    assert.equal(w.sent.length, 0);
+    assert.equal(w.K.pay.attempt({ from: ME, coin: 'ARRR', recipient: PIRATE1 }), null);
+  }
+  const own = world([], {});
+  let asked = 0;
+  await assert.rejects(own.once({ coin: 'ARRR', recipient: PIRATE1, amount: '1', send: async () => { asked++; } }), code('UNSUPPORTED'));
+  assert.equal(asked, 0);
+  const no = world([], { arrr: false });
+  await assert.rejects(no.once({ coin: 'ARRR', recipient: PIRATE1, amount: '1' }), code('INVALID'));
+});
+test('zs1 addresses and other coins need no check', async () => {
+  const w = world(['ok', 'ok'], {});
+  await w.once({ coin: 'ARRR', recipient: ZS1, amount: '1' });
+  await w.once({ recipient: BOB });
+  assert.equal(w.checked, undefined);
+  assert.equal(w.sent.length, 2);
 });

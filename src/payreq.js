@@ -134,7 +134,7 @@
       res.ok = true;
       res.address = s.toLowerCase();
       res.type = z.hrp === 'zs' ? 'sapling' : 'ironwood';
-      /* Qortal Core 6.1.x accepts only zs1… (78 characters) for ARRR. */
+      /* Both kinds are valid. Qortal Core sends to pirate1… from 6.2.0 on (see pay.reachable), older nodes only to zs1…. */
       if (res.type === 'ironwood') res.warnings.push('ARRR_IRONWOOD');
       return res;
     }
