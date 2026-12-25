@@ -26,6 +26,7 @@ const MODULES = [
   ['social', ['bridge', 'identity']],
   ['quitter', ['bridge']],
   ['crypto', ['bridge']],
+  ['song', ['core']],
   ['music', ['qdn', 'crypto']],
   ['fitclub', ['qdn', 'crypto']],
   ['vault', ['qdn', 'crypto', 'identity']],
